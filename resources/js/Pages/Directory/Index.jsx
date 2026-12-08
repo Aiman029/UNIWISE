@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { Head, Link } from '@inertiajs/react';
 import UserLayout from '@/Layouts/UserLayout';
 import RiasecBadges from '@/Components/RiasecBadges';
+import ModalPortal from '@/Components/ModalPortal';
 import { calculateAdmissionChance } from '@/Utils/admissionChance';
 import { RIASEC_META, RIASEC_ORDER, getProgrammeRiasecTypes } from '@/Utils/riasec';
 import {
@@ -467,6 +468,27 @@ export default function Index({
                     </div>
                 </div>
 
+                {/* Compact Badge Legend Strip */}
+                <div className="bg-sky-50/70 border border-sky-200/80 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700">
+                    <div className="flex items-center gap-2">
+                        <Info className="w-4 h-4 text-sky-600 shrink-0" />
+                        <span>
+                            <strong>Petunjuk Lencana:</strong> Setiap kursus memaparkan gabungan <strong>2–3 dimensi RIASEC</strong> (<strong>Utama</strong> + sub-dimensi).
+                            {userTopTraitNames.length > 0 && (
+                                <> Tanda <strong className="text-emerald-700">✓</strong> menandakan dimensi yang sepadan dengan profil Top 3 anda.</>
+                            )}
+                        </span>
+                    </div>
+                    {!userTopTraitNames.length && (
+                        <Link
+                            href="/riasec"
+                            className="text-xs font-extrabold text-sky-700 hover:text-sky-900 underline shrink-0"
+                        >
+                            Ambil Ujian IMKS untuk padanan peribadi →
+                        </Link>
+                    )}
+                </div>
+
                 {/* Programmes Grid */}
                 {paginatedProgrammes.length > 0 ? (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -679,9 +701,13 @@ export default function Index({
                 )}
 
                 {/* Programme Details Modal */}
-                {selectedProgramme && (
-                    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-                        <div className="bg-white rounded-3xl max-w-2xl w-full p-6 md:p-8 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto space-y-6 animate-scale-up">
+                <ModalPortal
+                    open={Boolean(selectedProgramme)}
+                    onClose={() => setSelectedProgramme(null)}
+                    ariaLabel={selectedProgramme ? `Butiran Program ${selectedProgramme.name}` : 'Butiran Program'}
+                >
+                    {selectedProgramme && (
+                        <div className="bg-white rounded-3xl max-w-2xl w-full p-6 md:p-8 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto space-y-6 animate-scale-up my-auto">
                             {/* Modal Header */}
                             <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-100">
                                 <div className="space-y-1">
@@ -816,8 +842,8 @@ export default function Index({
                                 </button>
                             </div>
                         </div>
-                    </div>
-                )}
+                    )}
+                </ModalPortal>
             </div>
         </UserLayout>
     );

@@ -18,15 +18,39 @@ import {
     Sparkles,
     ChevronDown,
     ChevronRight,
+    PanelLeftClose,
+    PanelLeftOpen,
 } from 'lucide-react';
 import { PageSkeleton } from '@/Components/Skeleton';
+import HelpGuideDrawer from '@/Components/HelpGuideDrawer';
 
 export default function UserLayout({ children, activePage = 'dashboard' }) {
     const { auth, flash = {} } = usePage().props;
     const user = auth?.user;
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [profileDrawerOpen, setProfileDrawerOpen] = useState(false);
+    const [helpDrawerOpen, setHelpDrawerOpen] = useState(false);
     const [isPageLoading, setIsPageLoading] = useState(false);
+    const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+        if (typeof window === 'undefined') return false;
+        try {
+            return window.localStorage.getItem('uniwise_sidebar_collapsed_v1') === '1';
+        } catch {
+            return false;
+        }
+    });
+
+    const toggleSidebarCollapse = () => {
+        setSidebarCollapsed((prev) => {
+            const next = !prev;
+            try {
+                window.localStorage.setItem('uniwise_sidebar_collapsed_v1', next ? '1' : '0');
+            } catch {
+                // Ignore storage errors
+            }
+            return next;
+        });
+    };
 
     // Close drawers on Escape key
     useEffect(() => {
@@ -34,6 +58,7 @@ export default function UserLayout({ children, activePage = 'dashboard' }) {
             if (e.key === 'Escape') {
                 setProfileDrawerOpen(false);
                 setMobileMenuOpen(false);
+                setHelpDrawerOpen(false);
             }
         };
         window.addEventListener('keydown', handleKeyDown);
@@ -136,8 +161,18 @@ export default function UserLayout({ children, activePage = 'dashboard' }) {
                     </Link>
                 </div>
 
-                {/* Right Side Header Items: Profile Pill or Guest Buttons */}
-                <div className="flex items-center gap-3">
+                {/* Right Side Header Items: Help Button + Profile Pill or Guest Buttons */}
+                <div className="flex items-center gap-2 sm:gap-3">
+                    <button
+                        type="button"
+                        onClick={() => setHelpDrawerOpen(true)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-extrabold transition active:scale-95 cursor-pointer shadow-2xs"
+                        title="Buka Panduan Penggunaan & Soalan Lazim"
+                    >
+                        <HelpCircle className="w-4 h-4 text-sky-600 shrink-0" />
+                        <span className="hidden sm:inline">Panduan</span>
+                    </button>
+
                     {user ? (
                         <button
                             type="button"
@@ -298,18 +333,40 @@ export default function UserLayout({ children, activePage = 'dashboard' }) {
                     />
                 )}
 
-                {/* Midnight Executive Dark Sidebar (High Contrast, Sleek & Premium) */}
+                {/* Midnight Executive Dark Sidebar (Collapsible to Icon Rail on Desktop) */}
                 <aside
-                    className={`fixed md:sticky top-[61px] left-0 h-[calc(100vh-61px)] w-64 bg-slate-950 text-slate-100 flex flex-col justify-between shadow-2xl z-30 transition-transform duration-300 ease-in-out shrink-0 border-r border-slate-800/90 ${
-                        mobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
-                    }`}
+                    className={`fixed md:sticky top-[61px] left-0 h-[calc(100vh-61px)] bg-slate-950 text-slate-100 flex flex-col justify-between shadow-2xl z-30 transition-all duration-300 ease-in-out shrink-0 border-r border-slate-800/90 ${
+                        sidebarCollapsed ? 'w-64 md:w-20' : 'w-64'
+                    } ${mobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}
                 >
-                    <div className="py-6 px-3.5 overflow-y-auto">
-                        <div className="px-3 mb-4 flex items-center justify-between">
-                            <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                    <div className={`py-5 overflow-y-auto ${sidebarCollapsed ? 'px-3.5 md:px-2.5' : 'px-3.5'}`}>
+                        <div
+                            className={`mb-4 flex items-center ${
+                                sidebarCollapsed ? 'px-3 md:px-0 md:justify-center' : 'px-3 justify-between'
+                            }`}
+                        >
+                            <span
+                                className={`text-[10px] font-black text-slate-400 uppercase tracking-widest ${
+                                    sidebarCollapsed ? 'md:hidden' : ''
+                                }`}
+                            >
                                 Menu Navigasi
                             </span>
-                            <span className="w-2 h-2 rounded-full bg-blue-500 shadow-sm shadow-blue-500/50" />
+
+                            {/* Desktop Collapse / Expand Toggle */}
+                            <button
+                                type="button"
+                                onClick={toggleSidebarCollapse}
+                                title={sidebarCollapsed ? 'Besarkan Menu Sisi' : 'Kecilkan Menu Sisi (Ikon Sahaja)'}
+                                aria-label={sidebarCollapsed ? 'Besarkan Menu Sisi' : 'Kecilkan Menu Sisi'}
+                                className="hidden md:inline-flex items-center justify-center p-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white border border-slate-800 transition cursor-pointer"
+                            >
+                                {sidebarCollapsed ? (
+                                    <PanelLeftOpen className="w-4 h-4 text-blue-400" />
+                                ) : (
+                                    <PanelLeftClose className="w-4 h-4" />
+                                )}
+                            </button>
                         </div>
 
                         <nav className="space-y-1.5">
@@ -320,8 +377,13 @@ export default function UserLayout({ children, activePage = 'dashboard' }) {
                                     <Link
                                         key={item.id}
                                         href={item.href}
+                                        title={sidebarCollapsed ? item.label : undefined}
                                         onClick={() => setMobileMenuOpen(false)}
-                                        className={`flex items-center justify-between px-3.5 py-3 rounded-2xl text-xs sm:text-sm transition-all duration-150 group ${
+                                        className={`flex items-center rounded-2xl text-xs sm:text-sm transition-all duration-150 group ${
+                                            sidebarCollapsed
+                                                ? 'justify-between md:justify-center px-3.5 md:px-2 py-3'
+                                                : 'justify-between px-3.5 py-3'
+                                        } ${
                                             isActive
                                                 ? 'bg-gradient-to-r from-blue-600 via-blue-600 to-indigo-600 text-white font-extrabold shadow-lg shadow-blue-600/30 ring-1 ring-white/20'
                                                 : 'text-slate-400 hover:text-white hover:bg-slate-900/90 font-semibold'
@@ -329,7 +391,7 @@ export default function UserLayout({ children, activePage = 'dashboard' }) {
                                     >
                                         <div className="flex items-center gap-3">
                                             <div
-                                                className={`p-1.5 rounded-xl transition ${
+                                                className={`p-1.5 rounded-xl transition shrink-0 ${
                                                     isActive
                                                         ? 'bg-white/20 text-white shadow-xs'
                                                         : 'text-slate-500 group-hover:text-slate-300'
@@ -337,11 +399,17 @@ export default function UserLayout({ children, activePage = 'dashboard' }) {
                                             >
                                                 <Icon className="w-4 h-4" />
                                             </div>
-                                            <span>{item.label}</span>
+                                            <span className={sidebarCollapsed ? 'md:hidden' : ''}>
+                                                {item.label}
+                                            </span>
                                         </div>
 
                                         {isActive && (
-                                            <span className="w-2 h-2 rounded-full bg-amber-400 shadow-sm shadow-amber-400/80 animate-pulse" />
+                                            <span
+                                                className={`w-2 h-2 rounded-full bg-amber-400 shadow-sm shadow-amber-400/80 animate-pulse ${
+                                                    sidebarCollapsed ? 'md:hidden' : ''
+                                                }`}
+                                            />
                                         )}
                                     </Link>
                                 );
@@ -350,24 +418,30 @@ export default function UserLayout({ children, activePage = 'dashboard' }) {
                     </div>
 
                     {/* Sidebar Footer Info */}
-                    <div className="p-4 border-t border-slate-900 bg-slate-950/90 text-center flex flex-col items-center">
+                    <div
+                        className={`p-4 border-t border-slate-900 bg-slate-950/90 text-center flex flex-col items-center ${
+                            sidebarCollapsed ? 'md:px-2' : ''
+                        }`}
+                    >
                         <img
                             src="/images/uniwise-icon.png"
                             alt="UniWise"
                             className="w-7 h-7 object-contain mb-1.5 opacity-90 brightness-110"
                         />
-                        <div className="inline-flex items-center gap-1.5 text-[11px] text-blue-400 font-extrabold tracking-tight">
-                            <Sparkles className="w-3 h-3 text-amber-400" />
-                            <span>UniWise Pro &bull; Bimbingan SPM</span>
-                        </div>
-                        <div className="text-[10px] text-slate-500 mt-0.5">
-                            Enjin Padanan UPU &amp; RIASEC Holland
+                        <div className={sidebarCollapsed ? 'md:hidden' : ''}>
+                            <div className="inline-flex items-center gap-1.5 text-[11px] text-blue-400 font-extrabold tracking-tight">
+                                <Sparkles className="w-3 h-3 text-amber-400" />
+                                <span>UniWise Pro &bull; Bimbingan SPM</span>
+                            </div>
+                            <div className="text-[10px] text-slate-500 mt-0.5">
+                                Enjin Padanan UPU &amp; RIASEC Holland
+                            </div>
                         </div>
                     </div>
                 </aside>
 
                 {/* Main Content Area (Contrast background so cards pop with depth) */}
-                <main className="flex-1 p-4 sm:p-6 md:p-8 overflow-y-auto max-w-7xl mx-auto w-full animate-fade-in relative min-h-[500px] pb-28 md:pb-12">
+                <main className="flex-1 p-4 sm:p-6 md:p-8 overflow-y-auto max-w-7xl mx-auto w-full relative min-h-[500px] pb-28 md:pb-12">
                     {isPageLoading ? (
                         <div className="space-y-4 animate-fade-in">
                             <div className="flex items-center justify-between p-3.5 bg-blue-50 border border-blue-200/80 rounded-2xl text-xs font-bold text-blue-800 shadow-2xs mb-4">
@@ -433,6 +507,8 @@ export default function UserLayout({ children, activePage = 'dashboard' }) {
                     );
                 })}
             </div>
+            {/* Global Help & FAQ Drawer */}
+            <HelpGuideDrawer open={helpDrawerOpen} onClose={() => setHelpDrawerOpen(false)} />
         </div>
     );
 }

@@ -1,5 +1,5 @@
-import React from 'react';
-import { Head, Link } from '@inertiajs/react';
+import React, { useEffect, useState } from 'react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import UserLayout from '@/Layouts/UserLayout';
 import {
     Compass,
@@ -15,9 +15,37 @@ import {
     HeartHandshake,
     Briefcase,
     FileCheck2,
+    BookOpen,
+    RotateCcw,
 } from 'lucide-react';
 
 export default function Index() {
+    const { auth } = usePage().props;
+    const [savedDraftCount, setSavedDraftCount] = useState(0);
+
+    useEffect(() => {
+        const draftKey = `uniwise_imks_draft_v1_${auth?.user?.id || 'guest'}`;
+        try {
+            const raw = window.localStorage.getItem(draftKey);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                const count = parsed?.answers ? Object.keys(parsed.answers).length : 0;
+                if (count > 0) setSavedDraftCount(count);
+            }
+        } catch {
+            // Ignore storage errors
+        }
+    }, [auth?.user?.id]);
+
+    const handleClearDraft = () => {
+        const draftKey = `uniwise_imks_draft_v1_${auth?.user?.id || 'guest'}`;
+        try {
+            window.localStorage.removeItem(draftKey);
+        } catch {
+            // Ignore
+        }
+        setSavedDraftCount(0);
+    };
     const traits = [
         { code: 'R', title: 'Realistik', desc: 'Praktikal, fizikal & mekanikal', icon: Wrench, color: 'border-emerald-200 bg-emerald-50/60 text-emerald-800' },
         { code: 'I', title: 'Investigatif', desc: 'Analitikal, saintifik & penyelesaian masalah', icon: Search, color: 'border-sky-200 bg-sky-50/60 text-sky-800' },
@@ -116,13 +144,70 @@ export default function Index() {
                         </div>
                     </div>
 
+                    {/* Sample Items & How to Answer Guide (Section A vs B) */}
+                    <div className="text-left mb-8 p-5 rounded-2xl bg-slate-50/90 border border-slate-200/80 space-y-3">
+                        <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-slate-800">
+                            <BookOpen className="w-4 h-4 text-sky-600" />
+                            <span>Cara Menjawab &amp; Perbezaan Bahagian A vs B</span>
+                        </div>
+                        <p className="text-xs text-slate-600 leading-relaxed">
+                            Jawab <strong>YA</strong> jika aktiviti atau bidang itu menarik minat anda, dan <strong>TIDAK</strong> jika sebaliknya. Tidak perlu memikirkan gred SPM atau kelayakan akademik semasa menjawab — pilih mengikut minat sebenar anda.
+                        </p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                            <div className="p-3.5 rounded-xl bg-white border border-slate-200/80 space-y-1">
+                                <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200">
+                                    Bahagian A (Item 1–85): Tema Pekerjaan
+                                </span>
+                                <p className="text-xs font-bold text-slate-800 pt-1">
+                                    Contoh: "Mereka bentuk grafik, poster atau animasi"
+                                </p>
+                                <p className="text-[11px] text-slate-500">
+                                    Pilih <strong>YA</strong> jika anda suka melakukan aktiviti tersebut.
+                                </p>
+                            </div>
+                            <div className="p-3.5 rounded-xl bg-white border border-slate-200/80 space-y-1">
+                                <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                    Bahagian B (Item 86–170): Nama Pekerjaan
+                                </span>
+                                <p className="text-xs font-bold text-slate-800 pt-1">
+                                    Contoh: "Jurutera Perisian / Arkitek / Guru"
+                                </p>
+                                <p className="text-[11px] text-slate-500">
+                                    Pilih <strong>YA</strong> jika anda berminat dengan kerjaya tersebut.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Saved Draft Resume Notice */}
+                    {savedDraftCount > 0 && (
+                        <div className="mb-6 p-4 rounded-2xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left">
+                            <div className="text-xs text-amber-900">
+                                <strong className="block font-extrabold">
+                                    Draf Ujian Ditemui ({savedDraftCount}/170 soalan telah dijawab)
+                                </strong>
+                                <span className="text-amber-800">
+                                    Anda boleh menyambung terus dari soalan terakhir tanpa perlu bermula semula.
+                                </span>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={handleClearDraft}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold transition cursor-pointer shrink-0 self-start sm:self-auto"
+                            >
+                                <RotateCcw className="w-3.5 h-3.5" />
+                                <span>Padam Draf</span>
+                            </button>
+                        </div>
+                    )}
+
                     {/* Big Call to Action */}
                     <div className="pt-2">
                         <Link
                             href="/riasec/quiz"
                             className="inline-flex items-center gap-3 px-12 py-4 bg-sky-600 hover:bg-sky-700 text-white font-black text-base rounded-2xl shadow-xl hover:shadow-2xl transition-all transform hover:-translate-y-1 active:scale-95"
                         >
-                            <span>MULA UJIAN SEKARANG</span>
+                            <span>{savedDraftCount > 0 ? `SAMBUNG UJIAN (${savedDraftCount}/170)` : 'MULA UJIAN SEKARANG'}</span>
                             <ArrowRight className="w-5 h-5" />
                         </Link>
                     </div>

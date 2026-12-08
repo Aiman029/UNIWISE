@@ -1,13 +1,14 @@
 import React, { useState, useMemo } from 'react';
 import { Award, ChevronDown, ChevronUp, Info, AlertTriangle, Sparkles } from 'lucide-react';
+import InfoTooltip from '@/Components/InfoTooltip';
 
 const IMKS_DIMENSION_META = [
     { code: 'R', label: 'Realistik', divisor: 4, clusters: ['PPR-R', 'PLD-R', 'MHR-R', 'KEJ-R'] },
     { code: 'I', label: 'Investigatif', divisor: 3, clusters: ['SMT-I', 'KDP-I', 'UBT-I'] },
     { code: 'A', label: 'Artistik', divisor: 2, clusters: ['SHI-A', 'UND-A'] },
     { code: 'S', label: 'Sosial', divisor: 3, clusters: ['SUK-S', 'SDN-S', 'SOS-S'] },
-    { code: 'E', label: 'Enterprising', divisor: 3, clusters: ['TBR-E', 'ANP-E', 'NGA-E'] },
-    { code: 'C', label: 'Conventional', divisor: 2, clusters: ['KER-C', 'KON-C'] },
+    { code: 'E', label: 'Keusahawanan', divisor: 3, clusters: ['TBR-E', 'ANP-E', 'NGA-E'] },
+    { code: 'C', label: 'Konvensional', divisor: 2, clusters: ['KER-C', 'KON-C'] },
 ];
 
 const CLUSTER_NAMES = {
@@ -92,6 +93,22 @@ export default function ImksBreakdownCard({ imksResult }) {
                     <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-widest text-amber-300">
                         <Sparkles className="w-3.5 h-3.5" />
                         <span>Kod Tiga-Mata Holland Rasmi (Top 3)</span>
+                        <InfoTooltip
+                            title="Maksud Kod Tiga-Mata Holland"
+                            dark
+                            ariaLabel="Penjelasan Kod Tiga-Mata Holland"
+                        >
+                            <p>
+                                Gabungan <strong>3 dimensi minat tertinggi</strong> anda mengikut susunan:
+                            </p>
+                            <p>
+                                • <strong>Huruf ke-1:</strong> Minat paling dominan<br />
+                                • <strong>Huruf ke-2 &amp; ke-3:</strong> Minat sokongan utama
+                            </p>
+                            <p>
+                                Jika dua atau lebih dimensi berkongsi markah seri pada 3 teratas, semua kombinasi sah (cth: <code>ARC, ACR</code>) akan dipaparkan.
+                            </p>
+                        </InfoTooltip>
                     </div>
                     <p className={`text-xs sm:text-sm leading-relaxed ${undetermined ? 'text-rose-800' : 'text-slate-300'}`}>
                         {hasTie

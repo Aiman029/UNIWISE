@@ -4,6 +4,7 @@ import UserLayout from '@/Layouts/UserLayout';
 import RiasecRadarChart from '@/Components/RiasecRadarChart';
 import RiasecBadges from '@/Components/RiasecBadges';
 import ImksBreakdownCard from '@/Components/ImksBreakdownCard';
+import ModalPortal from '@/Components/ModalPortal';
 import { calculateAdmissionChance } from '@/Utils/admissionChance';
 import { RIASEC_META, computeTopTraitsFromScores, formatHollandCode } from '@/Utils/riasec';
 import {
@@ -425,13 +426,18 @@ export default function Show({
             </div>
 
             {/* Programme Details Modal matching Figure 3.2.1.4.6 */}
-            {selectedProgramme && (
-                <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-                    <div className="bg-sky-600 text-white rounded-3xl shadow-2xl max-w-xl w-full p-8 relative animate-scale-in border-4 border-sky-500 max-h-[90vh] overflow-y-auto">
+            <ModalPortal
+                open={Boolean(selectedProgramme)}
+                onClose={() => setSelectedProgramme(null)}
+                ariaLabel={selectedProgramme ? `Butiran Program ${selectedProgramme.name}` : 'Butiran Program'}
+            >
+                {selectedProgramme && (
+                    <div className="bg-sky-600 text-white rounded-3xl shadow-2xl max-w-xl w-full p-8 relative animate-scale-up border-4 border-sky-500 max-h-[90vh] overflow-y-auto my-auto">
                         <button
                             type="button"
                             onClick={() => setSelectedProgramme(null)}
-                            className="absolute top-5 right-5 p-2 rounded-full bg-sky-700/60 hover:bg-sky-800 text-white transition"
+                            className="absolute top-5 right-5 p-2 rounded-full bg-sky-700/60 hover:bg-sky-800 text-white transition cursor-pointer"
+                            aria-label="Tutup butiran program"
                         >
                             <X className="w-5 h-5" />
                         </button>
@@ -494,14 +500,14 @@ export default function Show({
                             <button
                                 type="button"
                                 onClick={() => setSelectedProgramme(null)}
-                                className="px-6 py-2.5 bg-white text-sky-800 font-extrabold text-xs uppercase tracking-wider rounded-xl shadow hover:bg-sky-50 transition"
+                                className="px-6 py-2.5 bg-white text-sky-800 font-extrabold text-xs uppercase tracking-wider rounded-xl shadow hover:bg-sky-50 transition cursor-pointer"
                             >
                                 TUTUP
                             </button>
                         </div>
                     </div>
-                </div>
-            )}
+                )}
+            </ModalPortal>
         </UserLayout>
     );
 }

@@ -15,13 +15,26 @@ class HistoryController extends Controller
     {
         $userId = $request->user()->id;
 
-        // Group past recommendations by session_id
+        // Group past recommendations by session_id and include IMKS Holland code display
         $sessions = Recommendation::where('user_id', $userId)
             ->whereNotNull('session_id')
-            ->select('session_id', 'merit_score', 'dominant_trait', 'date_generated')
-            ->groupBy('session_id', 'merit_score', 'dominant_trait', 'date_generated')
             ->orderBy('date_generated', 'desc')
-            ->get();
+            ->orderBy('id', 'asc')
+            ->get()
+            ->unique('session_id')
+            ->values()
+            ->map(function (Recommendation $rec) {
+                $imks = $rec->imks_result;
+                $hollandDisplay = is_array($imks) ? ($imks['holland_code_display'] ?? null) : null;
+
+                return [
+                    'session_id' => $rec->session_id,
+                    'merit_score' => $rec->merit_score,
+                    'dominant_trait' => $rec->dominant_trait,
+                    'holland_code_display' => $hollandDisplay,
+                    'date_generated' => $rec->date_generated,
+                ];
+            });
 
         return Inertia::render('History/Index', [
             'history' => $sessions,

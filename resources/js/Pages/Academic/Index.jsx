@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Head, router, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import UserLayout from '@/Layouts/UserLayout';
 import {
     Save,
@@ -307,9 +307,35 @@ export default function Index({
                                 Keputusan Peperiksaan & Skor Merit SPM
                             </h1>
                             <p className="text-xs sm:text-sm text-slate-500 max-w-2xl leading-relaxed">
-                                Masukkan gred sebenar atau anggaran percubaan SPM anda. Sistem mengira markah merit
-                                UPU rasmi (90% akademik daripada 8 subjek terbaik) secara masa nyata.
+                                Masukkan gred sebenar atau <strong>keputusan percubaan SPM</strong> anda. Sistem mengira markah merit
+                                UPU rasmi (90% akademik daripada sehingga <strong>8 subjek terbaik</strong>) secara masa nyata.
                             </p>
+                        </div>
+
+                        {existingResults.length > 0 && (
+                            <Link
+                                href="/riasec"
+                                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow-md transition active:scale-95 shrink-0"
+                            >
+                                <span>Langkah Seterusnya: Ujian IMKS</span>
+                                <ArrowRight className="w-4 h-4" />
+                            </Link>
+                        )}
+                    </div>
+
+                    {/* 3-Step Mini Guide for SPM Form */}
+                    <div className="mt-5 pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                        <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70">
+                            <span className="w-5 h-5 rounded-lg bg-blue-600 text-white text-[10px] font-black flex items-center justify-center shrink-0">1</span>
+                            <span className="text-slate-700 font-semibold">Pilih aliran Tingkatan 4 &amp; 5</span>
+                        </div>
+                        <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70">
+                            <span className="w-5 h-5 rounded-lg bg-blue-600 text-white text-[10px] font-black flex items-center justify-center shrink-0">2</span>
+                            <span className="text-slate-700 font-semibold">Isi kesemua 4 subjek teras (wajib)</span>
+                        </div>
+                        <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70">
+                            <span className="w-5 h-5 rounded-lg bg-blue-600 text-white text-[10px] font-black flex items-center justify-center shrink-0">3</span>
+                            <span className="text-slate-700 font-semibold">Tambah elektif terbaik &amp; simpan</span>
                         </div>
                     </div>
                 </div>

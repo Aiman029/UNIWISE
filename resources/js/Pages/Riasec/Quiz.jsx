@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Head, router } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import UserLayout from '@/Layouts/UserLayout';
 import {
     ChevronLeft,
@@ -16,6 +16,8 @@ import {
     AlertCircle,
     ArrowRight,
     Check,
+    Save,
+    RotateCcw,
 } from 'lucide-react';
 import { DataUploadOverlay } from '@/Components/Skeleton';
 
@@ -82,6 +84,9 @@ const CATEGORY_ORDER = [
 ];
 
 export default function Quiz({ questions = [] }) {
+    const { auth } = usePage().props;
+    const draftStorageKey = `uniwise_imks_draft_v1_${auth?.user?.id || 'guest'}`;
+
     const isImksMode = useMemo(
         () => Array.isArray(questions) && questions.some((q) => q.section || q.cluster_code),
         [questions]
@@ -107,10 +112,83 @@ export default function Quiz({ questions = [] }) {
     }, [questions, isImksMode]);
 
     const totalQuestions = sortedQuestions.length;
-    const [currentIndex, setCurrentIndex] = useState(0);
+
+    // Restore saved draft from localStorage if available
+    const initialDraft = useMemo(() => {
+        if (typeof window === 'undefined' || totalQuestions === 0) {
+            return { answers: {}, currentIndex: 0, resumed: false };
+        }
+        try {
+            const raw = window.localStorage.getItem(draftStorageKey);
+            if (!raw) return { answers: {}, currentIndex: 0, resumed: false };
+            const parsed = JSON.parse(raw);
+            const validIds = new Set(sortedQuestions.map((q) => String(q.id)));
+            const restoredAnswers = {};
+            if (parsed?.answers && typeof parsed.answers === 'object') {
+                Object.entries(parsed.answers).forEach(([qId, val]) => {
+                    if (validIds.has(String(qId)) && (val === 0 || val === 1)) {
+                        restoredAnswers[qId] = val;
+                    }
+                });
+            }
+            const answeredKeys = Object.keys(restoredAnswers);
+            if (answeredKeys.length === 0) {
+                return { answers: {}, currentIndex: 0, resumed: false };
+            }
+            const firstUnansweredIdx = sortedQuestions.findIndex(
+                (q) => restoredAnswers[q.id] === undefined
+            );
+            const safeIdx =
+                firstUnansweredIdx >= 0
+                    ? firstUnansweredIdx
+                    : Math.min(Math.max(Number(parsed.currentIndex) || 0, 0), totalQuestions - 1);
+            return {
+                answers: restoredAnswers,
+                currentIndex: safeIdx,
+                resumed: true,
+            };
+        } catch {
+            return { answers: {}, currentIndex: 0, resumed: false };
+        }
+    }, [draftStorageKey, sortedQuestions, totalQuestions]);
+
+    const [currentIndex, setCurrentIndex] = useState(initialDraft.currentIndex);
     // Map question_id -> value (1 for YES, 0 for NO)
-    const [answers, setAnswers] = useState({});
+    const [answers, setAnswers] = useState(initialDraft.answers);
+    const [resumedBanner, setResumedBanner] = useState(initialDraft.resumed);
     const [isSubmitting, setIsSubmitting] = useState(false);
+
+    // Auto-save draft to localStorage whenever answers or currentIndex change
+    useEffect(() => {
+        if (typeof window === 'undefined' || isSubmitting) return;
+        const count = Object.keys(answers).length;
+        if (count === 0) return;
+        try {
+            window.localStorage.setItem(
+                draftStorageKey,
+                JSON.stringify({
+                    answers,
+                    currentIndex,
+                    updatedAt: Date.now(),
+                })
+            );
+        } catch {
+            // Ignore storage quota errors
+        }
+    }, [answers, currentIndex, draftStorageKey, isSubmitting]);
+
+    const handleResetDraft = () => {
+        try {
+            window.localStorage.removeItem(draftStorageKey);
+        } catch {
+            // Ignore
+        }
+        setAnswers({});
+        setCurrentIndex(0);
+        setResumedBanner(false);
+        setInlineError('');
+        setMilestone(null);
+    };
 
     // Auto-advance & interaction states
     const [isTransitioning, setIsTransitioning] = useState(false);
@@ -183,6 +261,11 @@ export default function Quiz({ questions = [] }) {
         }
 
         setIsSubmitting(true);
+        try {
+            window.localStorage.removeItem(draftStorageKey);
+        } catch {
+            // Ignore
+        }
         const payload = Object.entries(finalAnswers).map(([qId, val]) => ({
             question_id: parseInt(qId, 10),
             value: val,
@@ -231,16 +314,13 @@ export default function Quiz({ questions = [] }) {
         setTimeout(() => {
             if (isEndOfSectionA) {
                 setMilestone({
-                    title: 'Tahniah! Bahagian A Selesai.',
-                    subtitle: 'Anda telah melengkapkan 85 item Tema Pekerjaan.',
-                    nextLabel: 'Bahagian B: Nama Pekerjaan (86–170)',
+                    title: 'Separuh Jalan Selesai! (Bahagian A Tamat)',
+                    subtitle: 'Anda telah melengkapkan 85 item Tema Pekerjaan. Ambil nafas seketika sebelum meneruskan ke Bahagian B.',
+                    nextLabel: 'Bahagian B: Nama Pekerjaan (Item 86–170)',
                     emoji: '🎯',
                     nextIndex,
+                    manualOnly: true,
                 });
-
-                milestoneTimerRef.current = setTimeout(() => {
-                    handleDismissMilestone(nextIndex);
-                }, 2500);
             } else if (isEndOfCategory) {
                 // Trigger chapter milestone banner for ~2.5 seconds
                 const nextTraitConfig = TRAIT_CONFIG[nextQ?.category] || {
@@ -313,15 +393,13 @@ export default function Quiz({ questions = [] }) {
 
             if (isEndOfSectionA) {
                 setMilestone({
-                    title: 'Tahniah! Bahagian A Selesai.',
-                    subtitle: 'Anda telah melengkapkan 85 item Tema Pekerjaan.',
-                    nextLabel: 'Bahagian B: Nama Pekerjaan (86–170)',
+                    title: 'Separuh Jalan Selesai! (Bahagian A Tamat)',
+                    subtitle: 'Anda telah melengkapkan 85 item Tema Pekerjaan. Ambil nafas seketika sebelum meneruskan ke Bahagian B.',
+                    nextLabel: 'Bahagian B: Nama Pekerjaan (Item 86–170)',
                     emoji: '🎯',
                     nextIndex,
+                    manualOnly: true,
                 });
-                milestoneTimerRef.current = setTimeout(() => {
-                    handleDismissMilestone(nextIndex);
-                }, 2500);
             } else if (isEndOfCategory) {
                 const nextTraitConfig = TRAIT_CONFIG[nextQ?.category] || {
                     name: nextQ?.category || 'Seterusnya',
@@ -400,6 +478,35 @@ export default function Quiz({ questions = [] }) {
 
             {/* Main Wrapper with pb-28/pb-32 on mobile to guarantee clearance above mobile navigation dock */}
             <div className="max-w-3xl mx-auto py-3 md:py-6 px-3 sm:px-4 pb-28 md:pb-12 space-y-4">
+                {/* Resumed Draft Banner */}
+                {resumedBanner && (
+                    <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900 animate-fade-in">
+                        <div className="flex items-center gap-2">
+                            <Save className="w-4 h-4 text-amber-600 shrink-0" />
+                            <span>
+                                <strong>Draf ujian disambung</strong> — {answeredCount} daripada {totalQuestions} soalan terdahulu telah dipulihkan.
+                            </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <button
+                                type="button"
+                                onClick={handleResetDraft}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold transition cursor-pointer"
+                            >
+                                <RotateCcw className="w-3 h-3" />
+                                <span>Mula Semula</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setResumedBanner(false)}
+                                className="text-amber-700 hover:text-amber-950 font-bold px-1.5 cursor-pointer"
+                            >
+                                Tutup
+                            </button>
+                        </div>
+                    </div>
+                )}
+
                 {/* Top Status Bar: Trait name, Question counter & Total answered */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between text-xs font-semibold text-slate-500 gap-2 px-1">
                     <div className="flex items-center gap-2">
@@ -411,7 +518,7 @@ export default function Quiz({ questions = [] }) {
                         </span>
                     </div>
 
-                    <div className="flex items-center gap-2 sm:gap-3 text-[11px] sm:text-xs">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-[11px] sm:text-xs">
                         {/* Current Section / Trait Progress Pill */}
                         <span className="bg-slate-100 text-slate-700 font-bold px-2.5 py-1 rounded-full border border-slate-200/80">
                             {isImksMode
@@ -421,6 +528,17 @@ export default function Quiz({ questions = [] }) {
                         <span className="text-slate-400 font-medium">
                             Dijawab: <strong className="text-slate-700">{answeredCount}</strong>/{totalQuestions}
                         </span>
+                        {answeredCount > 0 && (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                                <Save className="w-2.5 h-2.5" />
+                                <span>Disimpan automatik</span>
+                            </span>
+                        )}
+                        {totalQuestions > answeredCount && (
+                            <span className="text-[11px] text-slate-400 font-medium hidden sm:inline">
+                                ~{Math.max(1, Math.ceil(((totalQuestions - answeredCount) * 4) / 60))} minit lagi
+                            </span>
+                        )}
                     </div>
                 </div>
 
@@ -467,20 +585,22 @@ export default function Quiz({ questions = [] }) {
                             <button
                                 type="button"
                                 onClick={() => handleDismissMilestone(milestone.nextIndex)}
-                                className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-sm font-bold shadow-md transition"
+                                className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-sm font-bold shadow-md transition cursor-pointer"
                             >
-                                <span>Teruskan Sekarang</span>
+                                <span>{milestone.manualOnly ? 'Teruskan ke Bahagian B' : 'Teruskan Sekarang'}</span>
                                 <ArrowRight className="w-4 h-4" />
                             </button>
 
-                            {/* Milestone auto-timer bar */}
-                            <div className="w-32 bg-slate-100 h-1 rounded-full overflow-hidden mt-6">
-                                <div
-                                    className={`bg-amber-500 h-full rounded-full ${
-                                        prefersReducedMotion ? 'w-full' : 'animate-indeterminate'
-                                    }`}
-                                />
-                            </div>
+                            {/* Milestone auto-timer bar (only for timed milestones) */}
+                            {!milestone.manualOnly && (
+                                <div className="w-32 bg-slate-100 h-1 rounded-full overflow-hidden mt-6">
+                                    <div
+                                        className={`bg-amber-500 h-full rounded-full ${
+                                            prefersReducedMotion ? 'w-full' : 'animate-indeterminate'
+                                        }`}
+                                    />
+                                </div>
+                            )}
                         </div>
                     )}
 

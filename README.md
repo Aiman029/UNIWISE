@@ -24,7 +24,7 @@
 | **Fasa 5** | Panel Kawalan Pentadbir (Admin Management) | ✅ Selesai | Dashboard analitik, CRUD Program IPTA, CRUD Soalan IMKS/RIASEC, CRUD Peraturan Padanan, Pengurusan Pengguna |
 | **Fasa 6** | Pengujian Automatik (Unit & Feature) | ✅ Selesai | 17 ujian PHPUnit (1,659 penegasan) merangkumi logik IMKS, kes seri, padanan Multi-RIASEC, merit SPM, direktori & modul admin |
 | **Fasa 7** | Penyelarasan Data, UX & Penyetempatan BM | ✅ Selesai | Penyetempatan **100% Bahasa Melayu** (tanpa togol BM/ENG), pemetaan 236 program JSON selari dengan Excel (`Carian RIASEC`), serta penalaan UI kuiz & keputusan |
-
+h
 ### 📝 Ringkasan Kemajuan Terkini (*Progress So Far*)
 1. **Naik Taraf Modul Psikometrik kepada IMKS 2013 Rasmi:**
    - Menggantikan set 30 soalan ringkas kepada **170 item Inventori Minat Kerjaya Sidek (IMKS 2013)** (`database/data/imks_questions.json`) merangkumi Bahagian A (Item 1–85) dan Bahagian B (Item 86–170) merentasi 17 kluster kerjaya (`PPR-R` hingga `KON-C`).

@@ -4,6 +4,8 @@ import UserLayout from '@/Layouts/UserLayout';
 import RiasecRadarChart from '@/Components/RiasecRadarChart';
 import RiasecBadges from '@/Components/RiasecBadges';
 import ImksBreakdownCard from '@/Components/ImksBreakdownCard';
+import InfoTooltip from '@/Components/InfoTooltip';
+import ModalPortal from '@/Components/ModalPortal';
 import { calculateAdmissionChance } from '@/Utils/admissionChance';
 import {
     RIASEC_META,
@@ -294,9 +296,23 @@ export default function Result({
                             <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
                                 Analisis Peluang Kemasukan UPU Berdasarkan Skor Merit ({meritScore}%)
                             </h3>
+                            <InfoTooltip
+                                title="Bagaimana Peluang Kemasukan Dianggarkan?"
+                                ariaLabel="Penjelasan peluang kemasukan"
+                            >
+                                <p>
+                                    Anggaran ini membandingkan <strong>Skor Merit SPM anda ({meritScore}%)</strong> dengan purata merit kemasukan UPU tahun-tahun lepas:
+                                </p>
+                                <p>
+                                    • <strong>Peluang Tinggi:</strong> Merit anda sama atau melebihi purata lepas.<br />
+                                    • <strong>Berdaya Saing:</strong> Merit anda menghampiri purata lepas (beza ≤ 3.5%).<br />
+                                    • <strong>Sasaran Tinggi:</strong> Jurang merit &gt; 3.5% (pilihan aspirasi).<br />
+                                    • <strong>Temuduga / Asas:</strong> Memerlukan temu duga atau ujian khas.
+                                </p>
+                            </InfoTooltip>
                         </div>
                         <span className="text-[11px] text-slate-400">
-                            Klik lencana untuk menapis senarai
+                            Klik mana-mana lencana di bawah untuk menapis senarai
                         </span>
                     </div>
 
@@ -304,7 +320,7 @@ export default function Result({
                         <button
                             type="button"
                             onClick={() => setSelectedChance(selectedChance === 'tinggi' ? 'all' : 'tinggi')}
-                            className={`p-3 rounded-xl border text-left transition flex items-center justify-between ${
+                            className={`p-3 rounded-xl border text-left transition flex items-center justify-between cursor-pointer ${
                                 selectedChance === 'tinggi'
                                     ? 'bg-emerald-600 text-white border-emerald-600 shadow-md ring-2 ring-emerald-300'
                                     : 'bg-emerald-50/70 border-emerald-200 hover:bg-emerald-100/60 text-emerald-900'
@@ -312,7 +328,7 @@ export default function Result({
                         >
                             <div>
                                 <span className="text-[11px] font-bold block">Peluang Tinggi</span>
-                                <span className="text-[10px] opacity-80">Merit ≥ Cut-off</span>
+                                <span className="text-[10px] opacity-80">Melepasi purata lepas</span>
                             </div>
                             <span className="text-lg font-black">{stats.tinggi}</span>
                         </button>
@@ -320,7 +336,7 @@ export default function Result({
                         <button
                             type="button"
                             onClick={() => setSelectedChance(selectedChance === 'sederhana' ? 'all' : 'sederhana')}
-                            className={`p-3 rounded-xl border text-left transition flex items-center justify-between ${
+                            className={`p-3 rounded-xl border text-left transition flex items-center justify-between cursor-pointer ${
                                 selectedChance === 'sederhana'
                                     ? 'bg-amber-500 text-white border-amber-500 shadow-md ring-2 ring-amber-300'
                                     : 'bg-amber-50/70 border-amber-200 hover:bg-amber-100/60 text-amber-900'
@@ -328,7 +344,7 @@ export default function Result({
                         >
                             <div>
                                 <span className="text-[11px] font-bold block">Berdaya Saing</span>
-                                <span className="text-[10px] opacity-80">Jurang ≤ 3.5%</span>
+                                <span className="text-[10px] opacity-80">Hampir purata (≤ 3.5%)</span>
                             </div>
                             <span className="text-lg font-black">{stats.sederhana}</span>
                         </button>
@@ -336,7 +352,7 @@ export default function Result({
                         <button
                             type="button"
                             onClick={() => setSelectedChance(selectedChance === 'sasaran' ? 'all' : 'sasaran')}
-                            className={`p-3 rounded-xl border text-left transition flex items-center justify-between ${
+                            className={`p-3 rounded-xl border text-left transition flex items-center justify-between cursor-pointer ${
                                 selectedChance === 'sasaran'
                                     ? 'bg-sky-600 text-white border-sky-600 shadow-md ring-2 ring-sky-300'
                                     : 'bg-sky-50/70 border-sky-200 hover:bg-sky-100/60 text-sky-900'
@@ -344,7 +360,7 @@ export default function Result({
                         >
                             <div>
                                 <span className="text-[11px] font-bold block">Sasaran Tinggi</span>
-                                <span className="text-[10px] opacity-80">Jurang &gt; 3.5%</span>
+                                <span className="text-[10px] opacity-80">Beza &gt; 3.5% (Aspirasi)</span>
                             </div>
                             <span className="text-lg font-black">{stats.sasaran}</span>
                         </button>
@@ -491,8 +507,28 @@ export default function Result({
                 </div>
 
                 {/* Matched Programmes Section matching Figure 3.2.1.4.5 */}
-                <div>
-                    <div className="flex items-center justify-between mb-4">
+                <div className="space-y-4">
+                    {/* Quick Legend & Next Steps Guide */}
+                    <div className="bg-gradient-to-r from-slate-50 via-sky-50/60 to-indigo-50/50 rounded-2xl p-4 border border-slate-200/90 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs">
+                        <div className="space-y-1">
+                            <div className="font-extrabold text-slate-900 flex items-center gap-1.5">
+                                <Info className="w-4 h-4 text-sky-600 shrink-0" />
+                                <span>Cara Membaca Kad Program &amp; Langkah Seterusnya</span>
+                            </div>
+                            <p className="text-slate-600 leading-relaxed">
+                                Setiap kursus memaparkan <strong>2–3 lencana RIASEC</strong> (<strong>Utama</strong> + sub-tret). Tanda <strong className="text-emerald-700">✓</strong> menunjukkan tret itu sepadan dengan profil anda. Utamakan program bertanda <strong>Peluang Tinggi</strong> dan klik <strong>"Lihat Butiran"</strong> untuk menyemak syarat khas atau temu duga UPU.
+                            </p>
+                        </div>
+                        <Link
+                            href="/directory"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-200 font-bold transition shrink-0 self-start lg:self-auto shadow-2xs"
+                        >
+                            <span>Terokai Semua IPTA</span>
+                            <ArrowRight className="w-3.5 h-3.5 text-sky-600" />
+                        </Link>
+                    </div>
+
+                    <div className="flex items-center justify-between">
                         <div>
                             <h2 className="text-lg md:text-xl font-bold text-slate-800">
                                 Program Pengajian IPTA yang Bersesuaian Dengan Profil Anda:
@@ -619,13 +655,18 @@ export default function Result({
             </div>
 
             {/* Programme Details Modal matching Figure 3.2.1.4.6 with Chance Explanation */}
-            {selectedProgramme && (
-                <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-                    <div className="bg-sky-600 text-white rounded-3xl shadow-2xl max-w-xl w-full p-8 relative animate-scale-in border-4 border-sky-500 max-h-[90vh] overflow-y-auto">
+            <ModalPortal
+                open={Boolean(selectedProgramme)}
+                onClose={() => setSelectedProgramme(null)}
+                ariaLabel={selectedProgramme ? `Butiran Program ${selectedProgramme.name}` : 'Butiran Program'}
+            >
+                {selectedProgramme && (
+                    <div className="bg-sky-600 text-white rounded-3xl shadow-2xl max-w-xl w-full p-8 relative animate-scale-up border-4 border-sky-500 max-h-[90vh] overflow-y-auto my-auto">
                         <button
                             type="button"
                             onClick={() => setSelectedProgramme(null)}
-                            className="absolute top-5 right-5 p-2 rounded-full bg-sky-700/60 hover:bg-sky-800 text-white transition"
+                            className="absolute top-5 right-5 p-2 rounded-full bg-sky-700/60 hover:bg-sky-800 text-white transition cursor-pointer"
+                            aria-label="Tutup butiran program"
                         >
                             <X className="w-5 h-5" />
                         </button>
@@ -701,14 +742,14 @@ export default function Result({
                             <button
                                 type="button"
                                 onClick={() => setSelectedProgramme(null)}
-                                className="px-6 py-2.5 bg-white text-sky-800 font-extrabold text-xs uppercase tracking-wider rounded-xl shadow hover:bg-sky-50 transition"
+                                className="px-6 py-2.5 bg-white text-sky-800 font-extrabold text-xs uppercase tracking-wider rounded-xl shadow hover:bg-sky-50 transition cursor-pointer"
                             >
                                 TUTUP
                             </button>
                         </div>
                     </div>
-                </div>
-            )}
+                )}
+            </ModalPortal>
         </UserLayout>
     );
 }

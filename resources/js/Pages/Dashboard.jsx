@@ -1,7 +1,8 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { Head, Link, usePage, router } from '@inertiajs/react';
 import UserLayout from '@/Layouts/UserLayout';
 import RiasecRadarChart from '@/Components/RiasecRadarChart';
+import OnboardingModal from '@/Components/OnboardingModal';
 import {
     GraduationCap,
     HelpCircle,
@@ -82,9 +83,41 @@ export default function Dashboard({
         return step;
     }, [hasSpm, dominantTrait]);
 
+    // First-time student onboarding modal (stored per user in localStorage)
+    const [showOnboarding, setShowOnboarding] = useState(false);
+
+    useEffect(() => {
+        if (!user?.id) return;
+        const storageKey = `uniwise_onboarding_seen_v1_${user.id}`;
+        try {
+            if (!window.localStorage.getItem(storageKey)) {
+                setShowOnboarding(true);
+            }
+        } catch {
+            // Ignore storage restrictions
+        }
+    }, [user?.id]);
+
+    const handleCloseOnboarding = () => {
+        setShowOnboarding(false);
+        if (user?.id) {
+            try {
+                window.localStorage.setItem(`uniwise_onboarding_seen_v1_${user.id}`, '1');
+            } catch {
+                // Ignore storage restrictions
+            }
+        }
+    };
+
     return (
         <UserLayout activePage="dashboard">
             <Head title="Papan Pemuka Pelajar - UniWise" />
+            <OnboardingModal
+                open={showOnboarding}
+                onClose={handleCloseOnboarding}
+                userName={user?.name}
+                hasSpm={hasSpm}
+            />
 
             {/* Dynamic Hero Banner (Midnight Navy + Ambient Glow) */}
             <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-950 via-slate-900 to-blue-950 p-6 md:p-8 text-white shadow-xl mb-8 border border-slate-800/80">
@@ -122,7 +155,7 @@ export default function Dashboard({
                             <div className="text-xs font-bold text-white truncate max-w-[140px]">
                                 {user?.name}
                             </div>
-                            <div className="text-[11px] text-blue-200">ID: #{user?.id} &bull; SPM Calon</div>
+                            <div className="text-[11px] text-blue-200">ID: #{user?.id} &bull; Calon SPM</div>
                             <div className="mt-1">
                                 <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300 bg-emerald-500/20 px-2 py-0.5 rounded-full border border-emerald-400/30">
                                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
@@ -136,7 +169,7 @@ export default function Dashboard({
 
             {/* 3-Step Guided Journey Stepper Bar (Vibrant Indicators) */}
             <div className="bg-white rounded-3xl shadow-sm border border-slate-200/90 p-5 md:p-6 mb-8">
-                <div className="flex items-center justify-between mb-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                     <div>
                         <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
                             Langkah Panduan Kerjaya Anda
@@ -145,9 +178,19 @@ export default function Dashboard({
                             Kemajuan Profil & Halatuju Pelajar
                         </h2>
                     </div>
-                    <span className="text-xs font-extrabold px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-                        Langkah {journeyProgress} daripada 3
-                    </span>
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={() => setShowOnboarding(true)}
+                            className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
+                        >
+                            <HelpCircle className="w-3.5 h-3.5 text-blue-600" />
+                            <span>Cara Guna</span>
+                        </button>
+                        <span className="text-xs font-extrabold px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                            Langkah {journeyProgress} daripada 3
+                        </span>
+                    </div>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -228,7 +271,7 @@ export default function Dashboard({
                                     <div className="text-[11px] text-slate-500">
                                         {dominantTrait
                                             ? `Dominan: ${dominantTrait.toUpperCase()}`
-                                            : 'Ujian 30 Soalan'}
+                                            : '170 Item IMKS 2013'}
                                     </div>
                                 </div>
                             </div>

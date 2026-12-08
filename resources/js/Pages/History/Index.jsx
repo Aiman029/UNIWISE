@@ -40,7 +40,7 @@ export default function Index({ history = [] }) {
                                     <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
                                         <th className="px-6 py-3.5">TARIKH</th>
                                         <th className="px-6 py-3.5">SKOR MERIT</th>
-                                        <th className="px-6 py-3.5">DOMINAN RIASEC</th>
+                                        <th className="px-6 py-3.5">PROFIL &amp; KOD HOLLAND</th>
                                         <th className="px-6 py-3.5 text-right">TINDAKAN</th>
                                     </tr>
                                 </thead>
@@ -70,10 +70,17 @@ export default function Index({ history = [] }) {
                                             </td>
 
                                             <td className="px-6 py-4">
-                                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase text-indigo-700 bg-indigo-50 border border-indigo-100">
-                                                    <Award className="w-3.5 h-3.5 text-indigo-600" />
-                                                    {item.dominant_trait}
-                                                </span>
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase text-indigo-700 bg-indigo-50 border border-indigo-100">
+                                                        <Award className="w-3.5 h-3.5 text-indigo-600" />
+                                                        {item.dominant_trait}
+                                                    </span>
+                                                    {item.holland_code_display && (
+                                                        <span className="font-mono text-xs font-black tracking-wider px-2.5 py-1 rounded-lg bg-slate-900 text-amber-300 shadow-2xs">
+                                                            Kod: {item.holland_code_display}
+                                                        </span>
+                                                    )}
+                                                </div>
                                             </td>
 
                                             <td className="px-6 py-4 text-right">

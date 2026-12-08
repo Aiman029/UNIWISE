@@ -9,6 +9,16 @@ Route::get('/', function () {
     return Inertia::render('Welcome');
 })->name('home');
 
+Route::get('about', function () {
+    return Inertia::render('About');
+})->name('about');
+
+Route::redirect('about-me', '/about');
+
+Route::get('kenali-riasec', function () {
+    return Inertia::render('KenaliRiasec');
+})->name('kenali-riasec');
+
 // Public Course & University Explorer Directory (SRS Enhancement)
 Route::get('directory', [\App\Http\Controllers\DirectoryController::class, 'index'])->name('directory.index');
 

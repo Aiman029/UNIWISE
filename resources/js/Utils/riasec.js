@@ -42,8 +42,8 @@ export const RIASEC_META = {
     },
     Enterprising: {
         code: 'E',
-        label: 'Enterprising',
-        labelMs: 'Enterprising',
+        label: 'Keusahawanan',
+        labelMs: 'Keusahawanan',
         badgeClass: 'bg-orange-50 text-orange-800 border-orange-200',
         primaryBadgeClass: 'bg-orange-100 text-orange-900 border-orange-300',
         dotClass: 'bg-orange-500',
