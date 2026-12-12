@@ -13,5 +13,6 @@ class University extends Model
         'code',
         'name',
         'type',
+        'logo',
     ];
 }

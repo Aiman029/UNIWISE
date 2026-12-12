@@ -19,9 +19,11 @@ class User extends Authenticatable
      * @var list<string>
      */
     protected $fillable = [
+        'firebase_uid',
         'name',
         'email',
         'password',
+        'auth_provider',
         'role',
         'status',
         'avatar',

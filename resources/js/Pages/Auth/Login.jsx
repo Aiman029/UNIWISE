@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useForm, Link, Head } from '@inertiajs/react';
+import { useForm, Link, Head, router } from '@inertiajs/react';
 import {
     Mail,
     Lock,
@@ -8,8 +8,17 @@ import {
     LogIn,
     ArrowLeft,
     AlertCircle,
-    Info,
+    CheckCircle2,
 } from 'lucide-react';
+import {
+    firebaseEnabled,
+    signInWithGooglePopup,
+    signInWithFirebaseEmail,
+    sendFirebasePasswordReset,
+    resendFirebaseEmailVerification,
+    logoutFirebase,
+    mapFirebaseAuthError,
+} from '@/lib/firebase';
 
 const STAR_POSITIONS = [
     { top: '8%', left: '12%', size: 'w-1 h-1', opacity: 'opacity-60' },
@@ -26,7 +35,10 @@ const STAR_POSITIONS = [
 
 export default function Login() {
     const [showPassword, setShowPassword] = useState(false);
-    const [showForgotNote, setShowForgotNote] = useState(false);
+    const [firebaseBusy, setFirebaseBusy] = useState(false);
+    const [firebaseError, setFirebaseError] = useState('');
+    const [resetMessage, setResetMessage] = useState('');
+    const [unverifiedUser, setUnverifiedUser] = useState(null);
 
     const { data, setData, post, processing, errors } = useForm({
         email: '',
@@ -34,9 +46,117 @@ export default function Login() {
         remember: false,
     });
 
-    function submit(e) {
+    const isSubmitting = processing || firebaseBusy;
+    const displayError = firebaseError || errors.email;
+
+    function syncFirebaseSession(idToken) {
+        return new Promise((resolve) => {
+            router.post(
+                '/auth/firebase',
+                {
+                    id_token: idToken,
+                    remember: data.remember,
+                },
+                {
+                    onError: (errs) => {
+                        setFirebaseError(errs.email || 'Pengesahan sesi gagal.');
+                    },
+                    onFinish: () => {
+                        setFirebaseBusy(false);
+                        resolve();
+                    },
+                }
+            );
+        });
+    }
+
+    async function handleGoogleLogin() {
+        setFirebaseError('');
+        setResetMessage('');
+        setFirebaseBusy(true);
+        try {
+            const { idToken } = await signInWithGooglePopup();
+            await syncFirebaseSession(idToken);
+        } catch (err) {
+            setFirebaseError(mapFirebaseAuthError(err));
+            setFirebaseBusy(false);
+        }
+    }
+
+    async function handleForgotPassword() {
+        setFirebaseError('');
+        setResetMessage('');
+        if (!data.email.trim()) {
+            setFirebaseError('Sila masukkan alamat emel anda dahulu untuk menetapkan semula kata laluan.');
+            return;
+        }
+        setFirebaseBusy(true);
+        try {
+            await sendFirebasePasswordReset(data.email);
+            setResetMessage(`Pautan tetapan semula kata laluan telah dihantar ke ${data.email.trim()}.`);
+        } catch (err) {
+            setFirebaseError(mapFirebaseAuthError(err));
+        } finally {
+            setFirebaseBusy(false);
+        }
+    }
+
+    async function submit(e) {
         e.preventDefault();
-        post('/login');
+        setFirebaseError('');
+        setResetMessage('');
+
+        if (!firebaseEnabled) {
+            post('/login');
+            return;
+        }
+
+        setFirebaseBusy(true);
+        try {
+            const { user, idToken } = await signInWithFirebaseEmail(data.email, data.password);
+            if (!user.emailVerified) {
+                setUnverifiedUser(user);
+                setFirebaseError(
+                    'Alamat emel anda belum disahkan. Sila klik pautan pengesahan yang dihantar ke peti masuk anda.'
+                );
+                setFirebaseBusy(false);
+                return;
+            }
+            setUnverifiedUser(null);
+            await syncFirebaseSession(idToken);
+        } catch (err) {
+            const code = err?.code || '';
+            // Fallback to local Laravel auth for existing seeded/local accounts not yet in Firebase
+            if (
+                code === 'auth/user-not-found' ||
+                code === 'auth/invalid-credential' ||
+                code === 'auth/wrong-password' ||
+                code === 'auth/operation-not-allowed'
+            ) {
+                setFirebaseBusy(false);
+                post('/login');
+                return;
+            }
+            setFirebaseError(mapFirebaseAuthError(err));
+            setFirebaseBusy(false);
+        }
+    }
+
+    async function handleResendVerification() {
+        if (!unverifiedUser) return;
+        setFirebaseError('');
+        setResetMessage('');
+        setFirebaseBusy(true);
+        try {
+            await resendFirebaseEmailVerification(unverifiedUser);
+            setResetMessage(`Pautan pengesahan baharu telah dihantar ke ${unverifiedUser.email}.`);
+            await logoutFirebase();
+            setUnverifiedUser(null);
+        } catch (err) {
+            setFirebaseError(mapFirebaseAuthError(err));
+        } finally {
+            setFirebaseBusy(false);
+        }
     }
 
     return (
@@ -122,12 +242,69 @@ export default function Login() {
                             </p>
                         </div>
 
-                        {/* Error Banner */}
-                        {errors.email && (
-                            <div className="mb-5 p-3.5 rounded-xl bg-rose-500/15 border border-rose-400/30 text-rose-200 text-xs font-medium flex items-center gap-2.5">
-                                <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-400" />
-                                <span>{errors.email}</span>
+                        {/* Error & Reset Banners */}
+                        {displayError && (
+                            <div className="mb-5 p-3.5 rounded-xl bg-rose-500/15 border border-rose-400/30 text-rose-200 text-xs font-medium space-y-2">
+                                <div className="flex items-center gap-2.5">
+                                    <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-400" />
+                                    <span>{displayError}</span>
+                                </div>
+                                {unverifiedUser && (
+                                    <button
+                                        type="button"
+                                        onClick={handleResendVerification}
+                                        disabled={isSubmitting}
+                                        className="ml-6 text-[11px] font-bold text-amber-300 hover:text-amber-200 underline underline-offset-4 cursor-pointer disabled:opacity-50"
+                                    >
+                                        Hantar Semula Pautan Pengesahan
+                                    </button>
+                                )}
                             </div>
+                        )}
+
+                        {resetMessage && (
+                            <div className="mb-5 p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-200 text-xs font-medium flex items-center gap-2.5">
+                                <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-emerald-400" />
+                                <span>{resetMessage}</span>
+                            </div>
+                        )}
+
+                        {/* Google Sign-In via Firebase */}
+                        {firebaseEnabled && (
+                            <>
+                                <button
+                                    type="button"
+                                    disabled={isSubmitting}
+                                    onClick={handleGoogleLogin}
+                                    className="w-full py-3 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-900 text-sm font-bold shadow-md transition-all duration-200 active:scale-[0.99] disabled:opacity-50 cursor-pointer flex items-center justify-center gap-3"
+                                >
+                                    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path
+                                            fill="#4285F4"
+                                            d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                                        />
+                                        <path
+                                            fill="#34A853"
+                                            d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.37 24 12 24Z"
+                                        />
+                                        <path
+                                            fill="#FBBC05"
+                                            d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+                                        />
+                                        <path
+                                            fill="#EA4335"
+                                            d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.37 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+                                        />
+                                    </svg>
+                                    <span>Log Masuk dengan Google</span>
+                                </button>
+
+                                <div className="my-5 flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                                    <div className="h-px flex-1 bg-white/10" />
+                                    <span>atau dengan emel</span>
+                                    <div className="h-px flex-1 bg-white/10" />
+                                </div>
+                            </>
                         )}
 
                         <form onSubmit={submit} className="space-y-5">
@@ -209,31 +386,23 @@ export default function Login() {
 
                                 <button
                                     type="button"
-                                    onClick={() => setShowForgotNote(!showForgotNote)}
-                                    className="text-indigo-300/80 hover:text-indigo-200 transition cursor-pointer"
+                                    onClick={handleForgotPassword}
+                                    disabled={isSubmitting}
+                                    className="text-indigo-300/80 hover:text-indigo-200 transition cursor-pointer disabled:opacity-50"
                                 >
                                     Lupa kata laluan?
                                 </button>
                             </div>
 
-                            {showForgotNote && (
-                                <div className="p-3 rounded-xl bg-indigo-500/15 border border-indigo-400/25 text-indigo-200 text-xs flex items-start gap-2">
-                                    <Info className="w-4 h-4 flex-shrink-0 text-indigo-300 mt-0.5" />
-                                    <span>
-                                        Sila hubungi pentadbir sistem atau kaunselor untuk menetapkan semula kata laluan akaun anda.
-                                    </span>
-                                </div>
-                            )}
-
                             {/* Primary Pill Submit Button */}
                             <div className="pt-1">
                                 <button
                                     type="submit"
-                                    disabled={processing}
+                                    disabled={isSubmitting}
                                     className="w-full py-3.5 rounded-full bg-gradient-to-r from-violet-600 via-indigo-600 to-blue-500 hover:from-violet-500 hover:via-indigo-500 hover:to-blue-400 text-white text-sm font-bold tracking-wider shadow-[0_0_25px_rgba(99,102,241,0.5)] hover:shadow-[0_0_32px_rgba(99,102,241,0.7)] transition-all duration-200 active:scale-[0.99] disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
                                 >
                                     <LogIn className="w-4 h-4" />
-                                    <span>{processing ? 'SEDANG MEMPROSES...' : 'LOG MASUK'}</span>
+                                    <span>{isSubmitting ? 'SEDANG MEMPROSES...' : 'LOG MASUK'}</span>
                                 </button>
                             </div>
                         </form>

@@ -5046,5 +5046,157 @@
             "Realistic",
             "Investigative"
         ]
+    },
+    {
+        "id": 237,
+        "ipta_code": "POLITEKNIK",
+        "institution": "Politeknik",
+        "code": "EP4521001",
+        "name": "DIPLOMA KEJURUTERAAN MEKANIKAL",
+        "level": "Diploma",
+        "merit": 62.45,
+        "notes": "STEM, TVET",
+        "entry_requirement": "Lulus SPM dengan sekurang-kurangnya 3 kepujian termasuk Matematik dan satu mata pelajaran Sains/Teknikal/Vokasional serta lulus Bahasa Inggeris.",
+        "riasec_type": "Realistic",
+        "min_grade": "C",
+        "sub_riasec_type": [
+            "Investigative",
+            "Conventional"
+        ],
+        "riasec_types": [
+            "Realistic",
+            "Investigative",
+            "Conventional"
+        ]
+    },
+    {
+        "id": 238,
+        "ipta_code": "POLITEKNIK",
+        "institution": "Politeknik",
+        "code": "EP4522001",
+        "name": "DIPLOMA KEJURUTERAAN ELEKTRIK & ELEKTRONIK",
+        "level": "Diploma",
+        "merit": 61.8,
+        "notes": "STEM, TVET",
+        "entry_requirement": "Lulus SPM dengan sekurang-kurangnya 3 kepujian termasuk Matematik dan Fizik/Sains/Elektrik serta lulus Bahasa Inggeris.",
+        "riasec_type": "Realistic",
+        "min_grade": "C",
+        "sub_riasec_type": [
+            "Investigative",
+            "Conventional"
+        ],
+        "riasec_types": [
+            "Realistic",
+            "Investigative",
+            "Conventional"
+        ]
+    },
+    {
+        "id": 239,
+        "ipta_code": "POLITEKNIK",
+        "institution": "Politeknik",
+        "code": "EP4342001",
+        "name": "DIPLOMA PEMASARAN",
+        "level": "Diploma",
+        "merit": 58.2,
+        "notes": "TVET",
+        "entry_requirement": "Lulus SPM dengan sekurang-kurangnya 3 kepujian termasuk Bahasa Melayu dan Sejarah serta lulus Matematik dan Bahasa Inggeris.",
+        "riasec_type": "Enterprising",
+        "min_grade": "C",
+        "sub_riasec_type": [
+            "Social",
+            "Conventional"
+        ],
+        "riasec_types": [
+            "Enterprising",
+            "Social",
+            "Conventional"
+        ]
+    },
+    {
+        "id": 240,
+        "ipta_code": "POLITEKNIK",
+        "institution": "Politeknik",
+        "code": "EP4481001",
+        "name": "DIPLOMA TEKNOLOGI MAKLUMAT (TEKNOLOGI DIGITAL)",
+        "level": "Diploma",
+        "merit": 66.15,
+        "notes": "STEM, TVET",
+        "entry_requirement": "Lulus SPM dengan sekurang-kurangnya 3 kepujian termasuk Matematik serta lulus Bahasa Melayu, Sejarah dan Bahasa Inggeris.",
+        "riasec_type": "Investigative",
+        "min_grade": "C",
+        "sub_riasec_type": [
+            "Conventional",
+            "Realistic"
+        ],
+        "riasec_types": [
+            "Investigative",
+            "Conventional",
+            "Realistic"
+        ]
+    },
+    {
+        "id": 241,
+        "ipta_code": "KOLEJ KOMUNITI",
+        "institution": "Kolej Komuniti",
+        "code": "KK3525001",
+        "name": "SIJIL TEKNOLOGI AUTOMOTIF",
+        "level": "Certificate",
+        "merit": 45.0,
+        "notes": "TVET",
+        "entry_requirement": "Lulus SPM dengan lulus Bahasa Melayu dan Sejarah. Terbuka kepada lepasan SPM yang berminat dalam kemahiran teknikal automotif.",
+        "riasec_type": "Realistic",
+        "min_grade": "D",
+        "sub_riasec_type": [
+            "Conventional"
+        ],
+        "riasec_types": [
+            "Realistic",
+            "Conventional"
+        ]
+    },
+    {
+        "id": 242,
+        "ipta_code": "KOLEJ KOMUNITI",
+        "institution": "Kolej Komuniti",
+        "code": "KK3345001",
+        "name": "SIJIL PENGOPERASIAN PERNIAGAAN & KEUSAHAWANAN",
+        "level": "Certificate",
+        "merit": 44.5,
+        "notes": "TVET",
+        "entry_requirement": "Lulus SPM dengan lulus Bahasa Melayu dan Sejarah. Fokus kepada latihan praktikal pengurusan perniagaan mikro dan keusahawanan.",
+        "riasec_type": "Enterprising",
+        "min_grade": "D",
+        "sub_riasec_type": [
+            "Conventional",
+            "Social"
+        ],
+        "riasec_types": [
+            "Enterprising",
+            "Conventional",
+            "Social"
+        ]
+    },
+    {
+        "id": 243,
+        "ipta_code": "KOLEJ KOMUNITI",
+        "institution": "Kolej Komuniti",
+        "code": "KK3213001",
+        "name": "SIJIL MULTIMEDIA KREATIF",
+        "level": "Certificate",
+        "merit": 46.25,
+        "notes": "TVET",
+        "entry_requirement": "Lulus SPM dengan lulus Bahasa Melayu dan Sejarah. Merangkumi reka bentuk grafik digital, produksi video dan animasi asas.",
+        "riasec_type": "Artistic",
+        "min_grade": "D",
+        "sub_riasec_type": [
+            "Realistic",
+            "Enterprising"
+        ],
+        "riasec_types": [
+            "Artistic",
+            "Realistic",
+            "Enterprising"
+        ]
     }
 ]

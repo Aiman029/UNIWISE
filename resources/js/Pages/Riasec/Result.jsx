@@ -1,12 +1,15 @@
 import React, { useState, useMemo } from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import UserLayout from '@/Layouts/UserLayout';
 import RiasecRadarChart from '@/Components/RiasecRadarChart';
 import RiasecBadges from '@/Components/RiasecBadges';
 import ImksBreakdownCard from '@/Components/ImksBreakdownCard';
 import InfoTooltip from '@/Components/InfoTooltip';
 import ModalPortal from '@/Components/ModalPortal';
+import UpuShortlistDrawer from '@/Components/UpuShortlistDrawer';
 import { calculateAdmissionChance } from '@/Utils/admissionChance';
+import { resolveInstitutionMeta, formatCourseTitle } from '@/Utils/institutions';
+import { useUpuShortlist } from '@/Utils/upuShortlist';
 import {
     RIASEC_META,
     RIASEC_ORDER,
@@ -31,6 +34,8 @@ import {
     TrendingUp,
     HelpCircle,
     Compass,
+    Bookmark,
+    BookmarkCheck,
 } from 'lucide-react';
 
 export default function Result({
@@ -43,8 +48,20 @@ export default function Result({
     meritScore = 0,
     programmes = [],
 }) {
+    const { auth } = usePage().props;
     const scoreMax = imksResult ? 10 : 5;
     const [selectedProgramme, setSelectedProgramme] = useState(null);
+    const [shortlistOpen, setShortlistOpen] = useState(false);
+    const {
+        shortlist,
+        maxChoices,
+        isSaved,
+        toggleItem,
+        moveItem,
+        removeItem,
+        clearAll,
+        formatSlipText,
+    } = useUpuShortlist(auth?.user?.id);
 
     // Search and Filter states
     const [searchQuery, setSearchQuery] = useState('');
@@ -528,7 +545,7 @@ export default function Result({
                         </Link>
                     </div>
 
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <h2 className="text-lg md:text-xl font-bold text-slate-800">
                                 Program Pengajian IPTA yang Bersesuaian Dengan Profil Anda:
@@ -537,28 +554,48 @@ export default function Result({
                                 Menunjukkan {filteredProgrammes.length} daripada {programmes.length} program IPTA yang sepadan.
                             </p>
                         </div>
+
+                        <button
+                            type="button"
+                            onClick={() => setShortlistOpen(true)}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#18133d] hover:bg-indigo-900 text-amber-300 text-xs font-extrabold shadow-sm transition cursor-pointer"
+                        >
+                            <BookmarkCheck className="w-4 h-4" />
+                            <span>Pilihan UPU ({shortlist.length}/{maxChoices})</span>
+                        </button>
                     </div>
 
                     {filteredProgrammes && filteredProgrammes.length > 0 ? (
                         <div className="space-y-3.5">
                             {filteredProgrammes.map((prog) => {
                                 const chance = prog.admissionChance;
+                                const uniMeta = resolveInstitutionMeta(prog.institution);
+                                const saved = isSaved(prog.id);
 
                                 return (
                                     <div
                                         key={prog.id}
-                                        className={`bg-white rounded-2xl shadow-sm border p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:shadow-md transition relative ${chance.cardBorder}`}
+                                        className={`glossy-course-card rounded-2xl border p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 relative ${chance.cardBorder}`}
                                     >
-                                        <div className="flex items-start gap-4 flex-1">
-                                            {/* Institution Icon */}
-                                            <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-sky-500 to-indigo-600 text-white flex items-center justify-center font-bold text-base shadow-sm shrink-0 mt-0.5">
-                                                <School className="w-6 h-6" />
+                                        <div className="relative z-10 flex items-start gap-4 flex-1">
+                                            {/* Official Institution Crest */}
+                                            <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200 p-1.5 flex items-center justify-center shadow-xs shrink-0 mt-0.5">
+                                                {uniMeta?.logo ? (
+                                                    <img
+                                                        src={uniMeta.logo}
+                                                        alt={uniMeta.code}
+                                                        loading="lazy"
+                                                        className="max-w-full max-h-full object-contain"
+                                                    />
+                                                ) : (
+                                                    <School className="w-6 h-6 text-indigo-600" />
+                                                )}
                                             </div>
 
                                             <div className="space-y-1.5 flex-1">
                                                 <div className="flex flex-wrap items-center gap-2">
-                                                    <h3 className="text-base font-black text-slate-900 uppercase leading-snug">
-                                                        {prog.name}
+                                                    <h3 className="text-base font-black text-slate-900 leading-snug">
+                                                        {formatCourseTitle(prog.name)}
                                                     </h3>
                                                 </div>
 
@@ -613,12 +650,35 @@ export default function Result({
                                             </div>
                                         </div>
 
-                                        {/* Action Button matching Figure 3.2.1.4.5 */}
-                                        <div className="flex items-center justify-end md:self-center shrink-0">
+                                        {/* Action Buttons: Save UPU + Details */}
+                                        <div className="relative z-10 flex items-center justify-end gap-2 md:self-center shrink-0">
+                                            <button
+                                                type="button"
+                                                onClick={() => toggleItem(prog)}
+                                                title={saved ? 'Disimpan dalam Pilihan UPU' : 'Simpan ke Pilihan UPU'}
+                                                className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
+                                                    saved
+                                                        ? 'bg-amber-400 text-slate-950 border-amber-400 shadow-xs'
+                                                        : 'bg-white hover:bg-amber-50 text-slate-700 border-slate-200 hover:border-amber-300'
+                                                }`}
+                                            >
+                                                {saved ? (
+                                                    <>
+                                                        <BookmarkCheck className="w-4 h-4" />
+                                                        <span>Disimpan</span>
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <Bookmark className="w-4 h-4" />
+                                                        <span>Simpan UPU</span>
+                                                    </>
+                                                )}
+                                            </button>
+
                                             <button
                                                 type="button"
                                                 onClick={() => setSelectedProgramme(prog)}
-                                                className="px-6 py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs uppercase tracking-wider rounded-xl shadow transition"
+                                                className="px-5 py-2.5 bg-[#18133d] hover:bg-indigo-900 text-white font-extrabold text-xs uppercase tracking-wider rounded-xl shadow transition cursor-pointer"
                                             >
                                                 BUTIRAN
                                             </button>
@@ -672,16 +732,24 @@ export default function Result({
                         </button>
 
                         <div className="flex items-start gap-4 mb-6">
-                            <div className="w-12 h-12 rounded-xl bg-white text-sky-700 flex items-center justify-center font-bold text-lg shadow-md shrink-0">
-                                <School className="w-7 h-7 text-sky-600" />
+                            <div className="w-14 h-14 rounded-2xl bg-white p-1.5 flex items-center justify-center shadow-md shrink-0">
+                                {resolveInstitutionMeta(selectedProgramme.institution)?.logo ? (
+                                    <img
+                                        src={resolveInstitutionMeta(selectedProgramme.institution).logo}
+                                        alt={selectedProgramme.institution}
+                                        className="max-w-full max-h-full object-contain"
+                                    />
+                                ) : (
+                                    <School className="w-7 h-7 text-sky-600" />
+                                )}
                             </div>
                             <div>
                                 <span className="text-xs font-bold uppercase tracking-wider text-sky-200">
                                     {selectedProgramme.institution} • {selectedProgramme.level}
                                     {selectedProgramme.code && ` • ${selectedProgramme.code}`}
                                 </span>
-                                <h2 className="text-xl font-black uppercase mt-0.5 leading-snug">
-                                    {selectedProgramme.name}
+                                <h2 className="text-xl font-black mt-0.5 leading-snug">
+                                    {formatCourseTitle(selectedProgramme.name)}
                                 </h2>
                             </div>
                         </div>
@@ -750,6 +818,17 @@ export default function Result({
                     </div>
                 )}
             </ModalPortal>
+            <UpuShortlistDrawer
+                open={shortlistOpen}
+                onClose={() => setShortlistOpen(false)}
+                shortlist={shortlist}
+                maxChoices={maxChoices}
+                onMoveItem={moveItem}
+                onRemoveItem={removeItem}
+                onClearAll={clearAll}
+                formatSlipText={formatSlipText}
+                effectiveMeritScore={meritScore}
+            />
         </UserLayout>
     );
 }

@@ -23,6 +23,7 @@ class UniversitySeeder extends Seeder
                 [
                     'name' => $u['name'],
                     'type' => $u['type'] ?? 'IPTA / Universiti Awam',
+                    'logo' => $u['logo'] ?? null,
                 ]
             );
         }

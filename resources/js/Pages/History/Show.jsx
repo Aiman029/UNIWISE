@@ -6,6 +6,7 @@ import RiasecBadges from '@/Components/RiasecBadges';
 import ImksBreakdownCard from '@/Components/ImksBreakdownCard';
 import ModalPortal from '@/Components/ModalPortal';
 import { calculateAdmissionChance } from '@/Utils/admissionChance';
+import { resolveInstitutionMeta, formatCourseTitle } from '@/Utils/institutions';
 import { RIASEC_META, computeTopTraitsFromScores, formatHollandCode } from '@/Utils/riasec';
 import {
     ArrowLeft,
@@ -350,6 +351,7 @@ export default function Show({
                         {filteredProgrammes && filteredProgrammes.length > 0 ? (
                             filteredProgrammes.map((prog) => {
                                 const chance = prog.admissionChance;
+                                const uniMeta = resolveInstitutionMeta(prog.institution);
 
                                 return (
                                     <div
@@ -357,13 +359,22 @@ export default function Show({
                                         className={`p-4 rounded-xl bg-slate-50 border flex flex-col md:flex-row md:items-center justify-between gap-4 hover:shadow-sm transition ${chance.cardBorder}`}
                                     >
                                         <div className="flex items-start gap-4 flex-1">
-                                            <div className="w-10 h-10 rounded-lg bg-sky-600 text-white flex items-center justify-center font-bold text-sm shrink-0 mt-0.5">
-                                                <School className="w-5 h-5" />
+                                            <div className="w-11 h-11 rounded-xl bg-white border border-slate-200 p-1.5 flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
+                                                {uniMeta?.logo ? (
+                                                    <img
+                                                        src={uniMeta.logo}
+                                                        alt={uniMeta.code}
+                                                        loading="lazy"
+                                                        className="max-w-full max-h-full object-contain"
+                                                    />
+                                                ) : (
+                                                    <School className="w-5 h-5 text-sky-600" />
+                                                )}
                                             </div>
 
                                             <div className="space-y-1 flex-1">
-                                                <h3 className="text-sm font-extrabold text-slate-900 uppercase">
-                                                    {prog.name}
+                                                <h3 className="text-sm font-extrabold text-slate-900">
+                                                    {formatCourseTitle(prog.name)}
                                                 </h3>
                                                 <div className="flex flex-wrap items-center gap-2 text-xs">
                                                     {prog.code && (

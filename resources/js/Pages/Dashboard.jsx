@@ -3,6 +3,9 @@ import { Head, Link, usePage, router } from '@inertiajs/react';
 import UserLayout from '@/Layouts/UserLayout';
 import RiasecRadarChart from '@/Components/RiasecRadarChart';
 import OnboardingModal from '@/Components/OnboardingModal';
+import UpuShortlistDrawer from '@/Components/UpuShortlistDrawer';
+import { useUpuShortlist } from '@/Utils/upuShortlist';
+import { logoutFirebase } from '@/lib/firebase';
 import {
     GraduationCap,
     HelpCircle,
@@ -23,6 +26,8 @@ import {
     Flame,
     Zap,
     TrendingUp,
+    BookmarkCheck,
+    School,
 } from 'lucide-react';
 
 export default function Dashboard({
@@ -85,6 +90,15 @@ export default function Dashboard({
 
     // First-time student onboarding modal (stored per user in localStorage)
     const [showOnboarding, setShowOnboarding] = useState(false);
+    const [shortlistOpen, setShortlistOpen] = useState(false);
+    const {
+        shortlist,
+        maxChoices,
+        moveItem,
+        removeItem,
+        clearAll,
+        formatSlipText,
+    } = useUpuShortlist(user?.id);
 
     useEffect(() => {
         if (!user?.id) return;
@@ -119,10 +133,10 @@ export default function Dashboard({
                 hasSpm={hasSpm}
             />
 
-            {/* Dynamic Hero Banner (Midnight Navy + Ambient Glow) */}
-            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-950 via-slate-900 to-blue-950 p-6 md:p-8 text-white shadow-xl mb-8 border border-slate-800/80">
-                <div className="absolute -top-16 -right-16 w-80 h-80 bg-blue-500/20 rounded-full blur-3xl pointer-events-none" />
-                <div className="absolute -bottom-16 -left-16 w-80 h-80 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none" />
+            {/* Dynamic Hero Banner (Deep Indigo + Violet/Amber Ambient Glow) */}
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#18133d] via-[#241c56] to-[#2c226b] p-6 md:p-8 text-white shadow-xl mb-8 border border-[#3b2f87]/60">
+                <div className="absolute -top-16 -right-16 w-80 h-80 bg-violet-500/25 rounded-full blur-3xl pointer-events-none" />
+                <div className="absolute -bottom-16 -left-16 w-80 h-80 bg-amber-400/15 rounded-full blur-3xl pointer-events-none" />
 
                 <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
                     <div>
@@ -133,7 +147,7 @@ export default function Dashboard({
                         <h1 className="font-display text-2xl md:text-3xl font-extrabold tracking-tight text-white">
                             {greeting.text}, {user?.name}! {greeting.emoji}
                         </h1>
-                        <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-xl leading-relaxed">
+                        <p className="text-xs sm:text-sm text-purple-100/80 mt-1 max-w-xl leading-relaxed">
                             Pantau keputusan akademik SPM, kenal pasti personaliti RIASEC anda, dan semak kelayakan program IPTA terkini.
                         </p>
                     </div>
@@ -144,10 +158,10 @@ export default function Dashboard({
                             <img
                                 src={user.avatar}
                                 alt={user.name}
-                                className="w-12 h-12 rounded-full object-cover ring-2 ring-blue-400 shadow-md"
+                                className="w-12 h-12 rounded-full object-cover ring-2 ring-amber-400 shadow-md"
                             />
                         ) : (
-                            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-500 via-indigo-500 to-violet-500 text-white flex items-center justify-center font-black text-lg shadow-md ring-2 ring-white/20">
+                            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-violet-500 via-purple-500 to-amber-500 text-white flex items-center justify-center font-black text-lg shadow-md ring-2 ring-white/20">
                                 {user?.name ? user.name.charAt(0).toUpperCase() : 'U'}
                             </div>
                         )}
@@ -155,7 +169,7 @@ export default function Dashboard({
                             <div className="text-xs font-bold text-white truncate max-w-[140px]">
                                 {user?.name}
                             </div>
-                            <div className="text-[11px] text-blue-200">ID: #{user?.id} &bull; Calon SPM</div>
+                            <div className="text-[11px] text-purple-200">ID: #{user?.id} &bull; Calon SPM</div>
                             <div className="mt-1">
                                 <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300 bg-emerald-500/20 px-2 py-0.5 rounded-full border border-emerald-400/30">
                                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
@@ -182,12 +196,12 @@ export default function Dashboard({
                         <button
                             type="button"
                             onClick={() => setShowOnboarding(true)}
-                            className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
+                            className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full bg-violet-50 hover:bg-violet-100 text-violet-800 transition cursor-pointer"
                         >
-                            <HelpCircle className="w-3.5 h-3.5 text-blue-600" />
+                            <HelpCircle className="w-3.5 h-3.5 text-violet-600" />
                             <span>Cara Guna</span>
                         </button>
-                        <span className="text-xs font-extrabold px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                        <span className="text-xs font-extrabold px-3 py-1 rounded-full bg-purple-100 text-purple-800 border border-purple-200">
                             Langkah {journeyProgress} daripada 3
                         </span>
                     </div>
@@ -199,7 +213,7 @@ export default function Dashboard({
                         className={`p-4 rounded-2xl border transition-all ${
                             hasSpm
                                 ? 'bg-emerald-50/70 border-emerald-300'
-                                : 'bg-white border-blue-300 ring-2 ring-blue-500/20 shadow-xs'
+                                : 'bg-white border-violet-300 ring-2 ring-violet-500/20 shadow-xs'
                         }`}
                     >
                         <div className="flex items-start justify-between">
@@ -208,7 +222,7 @@ export default function Dashboard({
                                     className={`w-9 h-9 rounded-xl flex items-center justify-center font-black text-sm shadow-sm ${
                                         hasSpm
                                             ? 'bg-emerald-600 text-white'
-                                            : 'bg-blue-600 text-white'
+                                            : 'bg-gradient-to-tr from-violet-600 to-indigo-600 text-white'
                                     }`}
                                 >
                                     {hasSpm ? <Check className="w-5 h-5 stroke-[3]" /> : '1'}
@@ -235,7 +249,7 @@ export default function Dashboard({
                         <div className="mt-3 pt-3 border-t border-slate-200/60 flex justify-end">
                             <Link
                                 href="/spm-results"
-                                className="text-xs font-bold text-blue-600 hover:text-blue-800 inline-flex items-center gap-1"
+                                className="text-xs font-bold text-violet-700 hover:text-violet-900 inline-flex items-center gap-1"
                             >
                                 <span>{hasSpm ? 'Kemaskini Gred' : 'Isi Gred Sekarang'}</span>
                                 <ArrowRight className="w-3.5 h-3.5" />
@@ -357,16 +371,16 @@ export default function Dashboard({
 
             {/* Dashboard 4 Core Cards Grid (Midnight Executive: Vibrant Contrast & Rich Gradients) */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {/* 1. Profile Summary Card (Cobalt / Indigo Accent) */}
-                <div className="bg-white rounded-3xl shadow-sm hover:shadow-md border border-slate-200/90 p-6 sm:p-7 flex flex-col justify-between transition-all duration-300">
+                {/* 1. Profile Summary Card (Deep Indigo & Violet Accent) */}
+                <div className="bg-white rounded-3xl shadow-sm hover:shadow-md border border-purple-100/90 p-6 sm:p-7 flex flex-col justify-between transition-all duration-300">
                     <div>
                         <div className="flex items-center justify-between mb-5">
-                            <span className="text-xs font-black uppercase tracking-wider text-white bg-gradient-to-r from-blue-600 to-indigo-600 px-3.5 py-1.5 rounded-xl shadow-xs">
+                            <span className="text-xs font-black uppercase tracking-wider text-white bg-gradient-to-r from-[#18133d] to-violet-700 px-3.5 py-1.5 rounded-xl shadow-xs">
                                 Ringkasan Profil
                             </span>
                             <Link
                                 href="/profile"
-                                className="text-xs font-bold text-blue-600 hover:text-blue-800 inline-flex items-center gap-1"
+                                className="text-xs font-bold text-violet-700 hover:text-violet-900 inline-flex items-center gap-1"
                             >
                                 <span>Urus Profil</span>
                                 <ChevronRight className="w-3.5 h-3.5" />
@@ -378,10 +392,10 @@ export default function Dashboard({
                                 <img
                                     src={user.avatar}
                                     alt={user.name}
-                                    className="w-16 h-16 rounded-2xl object-cover ring-4 ring-blue-100 shadow-md"
+                                    className="w-16 h-16 rounded-2xl object-cover ring-4 ring-violet-100 shadow-md"
                                 />
                             ) : (
-                                <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-violet-600 text-white flex items-center justify-center font-black text-2xl shadow-md ring-4 ring-blue-100">
+                                <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-[#18133d] via-indigo-700 to-violet-600 text-white flex items-center justify-center font-black text-2xl shadow-md ring-4 ring-violet-100">
                                     {user?.name ? user.name.charAt(0).toUpperCase() : 'U'}
                                 </div>
                             )}
@@ -433,7 +447,10 @@ export default function Dashboard({
                             <span>Kemaskini Profil</span>
                         </Link>
                         <button
-                            onClick={() => router.post('/logout')}
+                            onClick={async () => {
+                                await logoutFirebase();
+                                router.post('/logout');
+                            }}
                             title="Log Keluar"
                             className="px-4 py-2.5 bg-rose-50 text-rose-700 hover:bg-rose-600 hover:text-white rounded-xl font-bold transition flex items-center gap-1.5 border border-rose-200 active:scale-95 cursor-pointer"
                         >
@@ -630,7 +647,7 @@ export default function Dashboard({
                                         </div>
 
                                         <div className="text-right">
-                                            <span className="text-xs font-black text-blue-700 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-100">
+                                            <span className="text-xs font-black text-violet-700 bg-violet-50 px-2.5 py-1 rounded-lg border border-violet-100">
                                                 {item.merit_score}%
                                             </span>
                                             <span className="block text-[10px] font-bold text-slate-400 mt-0.5">Merit</span>
@@ -657,7 +674,7 @@ export default function Dashboard({
                         <span className="text-slate-500 font-medium">Arkib padanan disimpan selamat</span>
                         <Link
                             href="/history"
-                            className="font-bold text-blue-600 hover:text-blue-800 inline-flex items-center gap-1"
+                            className="font-bold text-violet-700 hover:text-violet-900 inline-flex items-center gap-1"
                         >
                             <span>Buka Rekod Sejarah</span>
                             <ArrowRight className="w-3.5 h-3.5" />
@@ -666,29 +683,109 @@ export default function Dashboard({
                 </div>
             </div>
 
-            {/* Quick Explore Strip (Polished & Vibrant) */}
-            <div className="mt-8 bg-gradient-to-r from-slate-900 via-slate-800 to-blue-950 text-white rounded-3xl border border-slate-700/80 p-6 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-md">
-                <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white shadow-md flex items-center justify-center shrink-0">
+            {/* Saved UPU 1–12 Shortlist Widget (Synced with Directory & RIASEC Results) */}
+            {shortlist.length > 0 && (
+                <div className="mt-8 glossy-console rounded-3xl p-6 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-2xl bg-[#18133d] text-amber-300 flex items-center justify-center shadow-sm">
+                                <BookmarkCheck className="w-5 h-5" />
+                            </div>
+                            <div>
+                                <h3 className="font-display text-base font-extrabold text-slate-900">
+                                    Senarai Simulasi Pilihan UPU Saya ({shortlist.length}/{maxChoices})
+                                </h3>
+                                <p className="text-xs text-slate-500">
+                                    Program pilihan keutamaan anda yang disimpan daripada Direktori &amp; Keputusan RIASEC.
+                                </p>
+                            </div>
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={() => setShortlistOpen(true)}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#18133d] hover:bg-indigo-900 text-amber-300 text-xs font-extrabold shadow-sm transition cursor-pointer"
+                        >
+                            <span>Susun &amp; Salin Slip UPU</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                        {shortlist.slice(0, 6).map((item, idx) => (
+                            <div
+                                key={item.id}
+                                onClick={() => setShortlistOpen(true)}
+                                className="glossy-ledger-row rounded-2xl p-3 flex items-center gap-3 cursor-pointer"
+                            >
+                                <span className="relative z-10 w-6 h-6 rounded-lg bg-[#18133d] text-amber-300 text-[11px] font-black flex items-center justify-center shrink-0">
+                                    {idx + 1}
+                                </span>
+                                <div className="relative z-10 w-9 h-9 rounded-xl bg-white border border-slate-200 p-1 flex items-center justify-center shrink-0">
+                                    {item.uniLogo ? (
+                                        <img
+                                            src={item.uniLogo}
+                                            alt={item.uniCode}
+                                            className="max-w-full max-h-full object-contain"
+                                        />
+                                    ) : (
+                                        <School className="w-4 h-4 text-indigo-600" />
+                                    )}
+                                </div>
+                                <div className="relative z-10 min-w-0 flex-1">
+                                    <div className="flex items-center gap-1.5">
+                                        <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-black bg-slate-900 text-amber-300">
+                                            {item.code}
+                                        </span>
+                                        <span className="text-[10px] font-extrabold text-indigo-900 truncate">
+                                            {item.uniCode}
+                                        </span>
+                                    </div>
+                                    <div className="text-xs font-extrabold text-slate-900 truncate mt-0.5">
+                                        {item.displayTitle}
+                                    </div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            )}
+
+            {/* Quick Explore Strip (Deep Indigo + Amber Accent) */}
+            <div className="mt-8 glossy-dark-stage text-white rounded-3xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div className="relative z-10 flex items-center gap-4">
+                    <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-violet-600 to-purple-600 text-white shadow-md flex items-center justify-center shrink-0">
                         <Search className="w-6 h-6" />
                     </div>
                     <div>
                         <h4 className="font-display text-sm font-extrabold text-white">
-                            Ingin meneroka kursus universiti awam secara manual?
+                            Teroka, Banding Sebelah-Menyebelah &amp; Simulasi Merit IPTA
                         </h4>
-                        <p className="text-xs text-slate-300 mt-0.5">
-                            Semak direktori program Asasi, Diploma, dan Sijil di 20 universiti awam (IPTA) Malaysia.
+                        <p className="text-xs text-purple-100/80 mt-0.5">
+                            Bandingkan sehingga 3 kursus serentak merentasi 243 program Asasi, Diploma, dan Sijil di 21 institusi IPTA &amp; TVET Malaysia.
                         </p>
                     </div>
                 </div>
                 <Link
                     href="/directory"
-                    className="inline-flex items-center gap-2 px-5 py-2.5 bg-white text-slate-900 hover:bg-blue-50 hover:text-blue-700 font-extrabold text-xs rounded-xl shadow-sm transition shrink-0 active:scale-95"
+                    className="relative z-10 inline-flex items-center gap-2 px-5 py-2.5 bg-amber-400 text-[#18133d] hover:bg-amber-300 font-extrabold text-xs rounded-xl shadow-sm transition shrink-0 active:scale-95"
                 >
-                    <BookOpen className="w-4 h-4 text-blue-600" />
+                    <BookOpen className="w-4 h-4 text-[#18133d]" />
                     <span>Buka Direktori IPTA</span>
                 </Link>
             </div>
+
+            <UpuShortlistDrawer
+                open={shortlistOpen}
+                onClose={() => setShortlistOpen(false)}
+                shortlist={shortlist}
+                maxChoices={maxChoices}
+                onMoveItem={moveItem}
+                onRemoveItem={removeItem}
+                onClearAll={clearAll}
+                formatSlipText={formatSlipText}
+                effectiveMeritScore={meritScore}
+            />
         </UserLayout>
     );
 }

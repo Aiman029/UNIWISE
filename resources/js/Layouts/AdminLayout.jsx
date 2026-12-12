@@ -12,6 +12,7 @@ import {
     Shield,
 } from 'lucide-react';
 import { CardSkeleton } from '@/Components/Skeleton';
+import { logoutFirebase } from '@/lib/firebase';
 
 export default function AdminLayout({ children, activePage = 'dashboard' }) {
     const { auth, flash = {} } = usePage().props;
@@ -47,43 +48,42 @@ export default function AdminLayout({ children, activePage = 'dashboard' }) {
         { id: 'recommendation-rules', label: 'Peraturan Padanan', href: '/admin/recommendation-rules', icon: Sliders },
     ];
 
-    const handleLogout = () => {
+    const handleLogout = async () => {
+        await logoutFirebase();
         router.post('/logout');
     };
 
     return (
-        <div className="min-h-screen bg-slate-100 flex flex-col font-sans text-slate-800">
+        <div className="min-h-screen bg-[#faf8ff] flex flex-col font-sans text-slate-800 antialiased selection:bg-violet-600 selection:text-white">
             {/* Top Loading Progress Bar */}
             {isPageLoading && (
-                <div className="fixed top-0 left-0 right-0 z-50 h-1 bg-amber-200/40 overflow-hidden pointer-events-none">
-                    <div className="h-full bg-gradient-to-r from-amber-500 via-sky-500 to-indigo-600 animate-indeterminate" />
+                <div className="fixed top-0 left-0 right-0 z-50 h-1 bg-violet-100 overflow-hidden pointer-events-none">
+                    <div className="h-full bg-gradient-to-r from-violet-600 via-purple-600 to-amber-500 animate-indeterminate" />
                 </div>
             )}
-            {/* Top Navbar matching Figure 3.2.1.1.6 */}
-            <header className="bg-gradient-to-r from-amber-500 via-amber-500 to-amber-600 text-white shadow-sm px-6 py-3 flex justify-between items-center sticky top-0 z-30">
+            {/* Top Navbar */}
+            <header className="bg-white/95 backdrop-blur-md border-b border-purple-100/90 text-slate-800 shadow-xs px-6 py-3 flex justify-between items-center sticky top-0 z-30">
                 <Link href="/admin/dashboard" className="flex items-center gap-3 group">
-                    <div className="bg-white/95 rounded-xl px-2.5 py-1 shadow-xs flex items-center group-hover:scale-105 transition-transform">
-                        <img
-                            src="/images/uniwise-logo.png"
-                            alt="UniWise Logo"
-                            className="h-7 sm:h-8 w-auto object-contain"
-                        />
-                    </div>
-                    <span className="text-[10px] font-black uppercase tracking-wider bg-indigo-950 text-amber-300 px-2 py-0.5 rounded shadow-xs">
+                    <img
+                        src="/images/uniwise-logo.png"
+                        alt="UniWise Logo"
+                        className="h-8 sm:h-9 w-auto object-contain group-hover:scale-105 transition-transform duration-200"
+                    />
+                    <span className="text-[10px] font-black uppercase tracking-wider bg-[#18133d] text-amber-300 px-2.5 py-1 rounded-full shadow-xs border border-[#2c226b]">
                         Pentadbir
                     </span>
                 </Link>
 
                 <div className="flex items-center gap-3">
-                    <div className="flex items-center gap-2 bg-amber-600/60 backdrop-blur-sm px-3.5 py-1.5 rounded-full border border-amber-400/40 text-xs font-bold text-white shadow-sm">
-                        <Shield className="w-3.5 h-3.5 text-amber-200" />
+                    <div className="flex items-center gap-2 bg-violet-50 px-3.5 py-1.5 rounded-full border border-violet-200 text-xs font-extrabold text-[#18133d] shadow-2xs">
+                        <Shield className="w-3.5 h-3.5 text-violet-600" />
                         <span>{user?.name || 'Pentadbir 1'}</span>
                     </div>
 
                     <button
                         onClick={handleLogout}
                         title="Log Keluar ke Laman Utama"
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-950/70 hover:bg-rose-600 text-white text-xs font-bold border border-white/20 transition shadow-sm group"
+                        className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white text-xs font-bold border border-rose-200 transition shadow-2xs group cursor-pointer"
                     >
                         <LogOut className="w-3.5 h-3.5 group-hover:scale-110 transition" />
                         <span>Log Keluar</span>
@@ -111,11 +111,11 @@ export default function AdminLayout({ children, activePage = 'dashboard' }) {
             )}
 
             <div className="flex-1 flex">
-                {/* Left Sidebar matching Figure 3.2.1.1.6 */}
-                <aside className="w-64 bg-sky-600 text-white flex flex-col justify-between shadow-lg min-h-[calc(100vh-56px)] shrink-0">
-                    <div className="py-6 px-3">
-                        <div className="px-4 mb-6">
-                            <h2 className="text-xs font-bold text-sky-200 uppercase tracking-wider">
+                {/* Left Sidebar (Deep Indigo matching UniWise Brand) */}
+                <aside className="w-64 bg-[#18133d] text-slate-100 flex flex-col justify-between shadow-2xl min-h-[calc(100vh-56px)] shrink-0 border-r border-[#2c226b]/80">
+                    <div className="py-6 px-3.5">
+                        <div className="px-3 mb-5">
+                            <h2 className="text-[10px] font-black text-purple-200/70 uppercase tracking-widest">
                                 Panel Kawalan Pentadbir
                             </h2>
                         </div>
@@ -128,14 +128,28 @@ export default function AdminLayout({ children, activePage = 'dashboard' }) {
                                     <Link
                                         key={item.id}
                                         href={item.href}
-                                        className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all ${
+                                        className={`flex items-center justify-between px-3.5 py-3 rounded-2xl text-sm transition-all duration-150 group ${
                                             isActive
-                                                ? 'bg-sky-700/95 text-white font-bold shadow-inner'
-                                                : 'text-sky-100 hover:bg-sky-500/50 hover:text-white'
+                                                ? 'bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 text-white font-extrabold shadow-lg shadow-violet-600/35 ring-1 ring-white/20'
+                                                : 'text-purple-200/75 hover:bg-[#241c56] hover:text-white font-semibold'
                                         }`}
                                     >
-                                        <Icon className="w-5 h-5 flex-shrink-0" />
-                                        <span>{item.label}</span>
+                                        <div className="flex items-center gap-3">
+                                            <div
+                                                className={`p-1.5 rounded-xl transition shrink-0 ${
+                                                    isActive
+                                                        ? 'bg-white/20 text-white shadow-xs'
+                                                        : 'text-purple-300/60 group-hover:text-purple-200'
+                                                }`}
+                                            >
+                                                <Icon className="w-4 h-4" />
+                                            </div>
+                                            <span>{item.label}</span>
+                                        </div>
+
+                                        {isActive && (
+                                            <span className="w-2 h-2 rounded-full bg-amber-400 shadow-sm shadow-amber-400/80 animate-pulse" />
+                                        )}
                                     </Link>
                                 );
                             })}
@@ -143,8 +157,8 @@ export default function AdminLayout({ children, activePage = 'dashboard' }) {
                     </div>
 
                     {/* Sidebar Footer Info */}
-                    <div className="p-4 border-t border-sky-500/40 text-center">
-                        <span className="text-[11px] text-sky-200/80 font-medium">
+                    <div className="p-4 border-t border-[#2c226b]/80 bg-[#140f35] text-center">
+                        <span className="text-[11px] text-purple-300/80 font-bold">
                             Panel Pentadbir UniWise
                         </span>
                     </div>
@@ -154,12 +168,12 @@ export default function AdminLayout({ children, activePage = 'dashboard' }) {
                 <main className="flex-1 p-6 md:p-8 overflow-y-auto max-w-7xl mx-auto w-full relative min-h-[500px]">
                     {isPageLoading ? (
                         <div className="space-y-6 animate-fade-in">
-                            <div className="flex items-center justify-between p-3.5 bg-sky-50 border border-sky-200 rounded-2xl text-xs font-bold text-sky-800">
+                            <div className="flex items-center justify-between p-3.5 bg-violet-50 border border-violet-200 rounded-2xl text-xs font-bold text-violet-900">
                                 <div className="flex items-center gap-2">
-                                    <span className="w-2.5 h-2.5 rounded-full bg-sky-500 animate-ping" />
+                                    <span className="w-2.5 h-2.5 rounded-full bg-violet-600 animate-ping" />
                                     <span>Memuatkan data pentadbir... Sila tunggu sebentar.</span>
                                 </div>
-                                <span className="text-[10px] uppercase font-black text-sky-600 bg-white px-2 py-0.5 rounded border border-sky-200">
+                                <span className="text-[10px] uppercase font-black text-violet-700 bg-white px-2 py-0.5 rounded border border-violet-200">
                                     Segerak Pentadbir
                                 </span>
                             </div>

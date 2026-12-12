@@ -48,7 +48,7 @@ export default function Dashboard({
             value: stats.totalUsers ?? 0,
             badge: `${stats.totalAssessments ?? 0} Selesai Penilaian`,
             icon: Users,
-            color: 'from-sky-500 to-sky-600',
+            color: 'from-[#18133d] to-[#2c226b]',
             link: '/admin/users',
         },
         {
@@ -57,16 +57,16 @@ export default function Dashboard({
             value: stats.totalProgrammes ?? 0,
             badge: '21 Institusi Awam',
             icon: BookOpen,
-            color: 'from-blue-600 to-indigo-600',
+            color: 'from-violet-600 to-purple-700',
             link: '/admin/programmes',
         },
         {
             title: 'Soalan Inventori RIASEC',
             subtitle: '6 Domain Personaliti',
             value: stats.totalQuestions ?? 0,
-            badge: '5 Soalan / Kategori',
+            badge: '170 Item IMKS 2013',
             icon: HelpCircle,
-            color: 'from-cyan-500 to-blue-600',
+            color: 'from-indigo-600 to-violet-600',
             link: '/admin/riasec-questions',
         },
         {
@@ -75,7 +75,7 @@ export default function Dashboard({
             value: stats.totalRules ?? 0,
             badge: 'Syarat Gred & Min Merit',
             icon: Sliders,
-            color: 'from-sky-600 to-teal-600',
+            color: 'from-amber-500 to-orange-600',
             link: '/admin/recommendation-rules',
         },
     ];
@@ -99,12 +99,12 @@ export default function Dashboard({
 
             <div className="space-y-8">
                 {/* Header */}
-                <div className="pb-2 border-b border-slate-200">
-                    <div className="flex items-center gap-2">
-                        <span className="p-1.5 rounded-lg bg-sky-100 text-sky-700">
+                <div className="pb-3 border-b border-purple-100">
+                    <div className="flex items-center gap-2.5">
+                        <span className="p-2 rounded-xl bg-violet-100 text-violet-700">
                             <Activity className="w-5 h-5" />
                         </span>
-                        <h1 className="text-2xl font-black text-slate-800 tracking-tight">
+                        <h1 className="font-display text-2xl font-black text-[#18133d] tracking-tight">
                             Papan Pemuka & Analitik Pentadbir
                         </h1>
                     </div>
