@@ -12,6 +12,8 @@ use App\Services\MeritCalculator;
 use App\Services\RiasecMatcher;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -74,7 +76,10 @@ class RiasecController extends Controller
             return redirect()->route('spm-results.index')->with('error', 'Sila lengkapkan Keputusan Akademik SPM terlebih dahulu.');
         }
 
-        $questions = RiasecQuestion::orderByRaw('COALESCE(question_number, id) asc')
+        // Omit internal IMKS scoring keys (category, cluster_code, cluster_name, holland_code)
+        // from the quiz payload so students/scrapers cannot inspect the scoring key in DevTools.
+        $questions = RiasecQuestion::select(['id', 'question_number', 'section', 'question_text'])
+            ->orderByRaw('COALESCE(question_number, id) asc')
             ->orderBy('id')
             ->get();
 
@@ -101,8 +106,6 @@ class RiasecController extends Controller
             'answers.*.value' => 'required|in:0,1,Y,T,y,t',
         ]);
 
-        // Save responses
-        RiasecResponse::where('user_id', $userId)->delete();
         $questions = RiasecQuestion::all()->keyBy('id');
 
         $legacyScores = [
@@ -114,17 +117,22 @@ class RiasecController extends Controller
             'Conventional' => 0,
         ];
 
+        $now = now();
+        $responseRows = [];
+
         foreach ($request->answers as $ans) {
             $qId = $ans['question_id'];
             $val = ImksCalculator::normalizeAnswerValue($ans['value']);
             $q = $questions->get($qId);
 
             if ($q) {
-                RiasecResponse::create([
+                $responseRows[] = [
                     'user_id' => $userId,
                     'question_id' => $qId,
                     'answer_value' => $val,
-                ]);
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
 
                 if ($val === 1 && isset($legacyScores[$q->category])) {
                     $legacyScores[$q->category]++;
@@ -164,36 +172,56 @@ class RiasecController extends Controller
 
         $uniqueProgrammes = RiasecMatcher::matchProgrammes($allProgrammes, $matchingScores, $spmSnapshot);
 
-        // Create Recommendation session snapshot
+        // Build bulk Recommendation rows & persist responses + recommendations atomically
         $sessionId = (string) Str::uuid();
+        $encodedScores = json_encode($scores);
+        $encodedImks = $imksResult !== null ? json_encode($imksResult) : null;
+        $encodedSpm = json_encode($spmSnapshot);
 
+        $recRows = [];
         if ($uniqueProgrammes->isNotEmpty()) {
             foreach ($uniqueProgrammes as $prog) {
-                Recommendation::create([
+                $recRows[] = [
                     'user_id' => $userId,
                     'programme_id' => $prog->id,
                     'session_id' => $sessionId,
                     'merit_score' => $meritScore,
                     'dominant_trait' => $dominantTrait,
-                    'riasec_scores' => $scores,
-                    'imks_result' => $imksResult,
-                    'spm_snapshot' => $spmSnapshot,
-                    'date_generated' => now(),
-                ]);
+                    'riasec_scores' => $encodedScores,
+                    'imks_result' => $encodedImks,
+                    'spm_snapshot' => $encodedSpm,
+                    'date_generated' => $now,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
             }
         } elseif ($fallbackProgId = Programme::query()->value('id')) {
-            Recommendation::create([
+            $recRows[] = [
                 'user_id' => $userId,
                 'programme_id' => $fallbackProgId,
                 'session_id' => $sessionId,
                 'merit_score' => $meritScore,
                 'dominant_trait' => $dominantTrait,
-                'riasec_scores' => $scores,
-                'imks_result' => $imksResult,
-                'spm_snapshot' => $spmSnapshot,
-                'date_generated' => now(),
-            ]);
+                'riasec_scores' => $encodedScores,
+                'imks_result' => $encodedImks,
+                'spm_snapshot' => $encodedSpm,
+                'date_generated' => $now,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
         }
+
+        DB::transaction(function () use ($userId, $responseRows, $recRows) {
+            RiasecResponse::where('user_id', $userId)->delete();
+            if (!empty($responseRows)) {
+                RiasecResponse::insert($responseRows);
+            }
+            if (!empty($recRows)) {
+                Recommendation::insert($recRows);
+            }
+        });
+
+        Cache::forget('admin_dashboard_analytics_v1');
 
         return redirect()->route('riasec.result', ['sessionId' => $sessionId]);
     }

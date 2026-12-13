@@ -26,7 +26,7 @@ class RiasecRecommendationTest extends TestCase
         ]);
 
         $programmes = Programme::with('rules')->get();
-        $this->assertCount(236, $programmes);
+        $this->assertCount(243, $programmes);
 
         foreach ($programmes as $programme) {
             $types = $programme->getOrderedRiasecTypes();

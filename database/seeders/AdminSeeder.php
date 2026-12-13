@@ -10,11 +10,17 @@ class AdminSeeder extends Seeder
 {
     public function run(): void
     {
-        User::create([
-            'name' => 'Admin',
-            'email' => 'admin@uniwise.com',
-            'password' => Hash::make('admin123'),
-            'role' => 'admin',
-        ]);
+        $email = env('ADMIN_DEFAULT_EMAIL', 'admin@uniwise.com');
+        $password = env('ADMIN_DEFAULT_PASSWORD', 'admin123');
+
+        $admin = User::firstOrNew(['email' => $email]);
+        if (! $admin->exists) {
+            $admin->forceFill([
+                'name' => 'Admin',
+                'password' => Hash::make($password),
+                'role' => 'admin',
+                'status' => 'active',
+            ])->save();
+        }
     }
 }

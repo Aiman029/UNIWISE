@@ -1,16 +1,3 @@
-import { initializeApp, getApps, getApp } from 'firebase/app';
-import {
-    getAuth,
-    GoogleAuthProvider,
-    signInWithPopup,
-    signInWithEmailAndPassword,
-    createUserWithEmailAndPassword,
-    updateProfile,
-    sendEmailVerification,
-    sendPasswordResetEmail,
-    signOut,
-} from 'firebase/auth';
-
 const firebaseConfig = {
     apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
     authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
@@ -22,69 +9,93 @@ const firebaseConfig = {
 
 export const firebaseEnabled = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
 
-let app = null;
-let auth = null;
-let googleProvider = null;
+let sdkPromise = null;
 
-if (firebaseEnabled) {
-    app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
-    auth = getAuth(app);
-    googleProvider = new GoogleAuthProvider();
-    googleProvider.setCustomParameters({ prompt: 'select_account' });
+/**
+ * Lazily load Firebase App + Auth SDK only when Firebase login/logout is actually invoked.
+ * Keeps ~450 kB of Firebase SDK off initial page loads for non-auth pages.
+ */
+async function loadFirebaseAuth() {
+    if (!firebaseEnabled) {
+        return { auth: null, googleProvider: null, authMod: null };
+    }
+
+    if (!sdkPromise) {
+        sdkPromise = Promise.all([import('firebase/app'), import('firebase/auth')]).then(
+            ([appMod, authMod]) => {
+                const app =
+                    appMod.getApps().length > 0
+                        ? appMod.getApp()
+                        : appMod.initializeApp(firebaseConfig);
+                const auth = authMod.getAuth(app);
+                const googleProvider = new authMod.GoogleAuthProvider();
+                googleProvider.setCustomParameters({ prompt: 'select_account' });
+                return { auth, googleProvider, authMod };
+            }
+        );
+    }
+
+    return sdkPromise;
 }
 
-export { auth, googleProvider };
-
 export async function signInWithGooglePopup() {
-    if (!auth || !googleProvider) {
+    const { auth, googleProvider, authMod } = await loadFirebaseAuth();
+    if (!auth || !googleProvider || !authMod) {
         throw new Error('Konfigurasi Firebase belum lengkap.');
     }
-    const result = await signInWithPopup(auth, googleProvider);
+    const result = await authMod.signInWithPopup(auth, googleProvider);
     const idToken = await result.user.getIdToken();
     return { user: result.user, idToken };
 }
 
 export async function signInWithFirebaseEmail(email, password) {
-    if (!auth) {
+    const { auth, authMod } = await loadFirebaseAuth();
+    if (!auth || !authMod) {
         throw new Error('Konfigurasi Firebase belum lengkap.');
     }
-    const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
+    const credential = await authMod.signInWithEmailAndPassword(auth, email.trim(), password);
     const idToken = await credential.user.getIdToken();
     return { user: credential.user, idToken };
 }
 
 export async function registerWithFirebaseEmail(name, email, password) {
-    if (!auth) {
+    const { auth, authMod } = await loadFirebaseAuth();
+    if (!auth || !authMod) {
         throw new Error('Konfigurasi Firebase belum lengkap.');
     }
-    const credential = await createUserWithEmailAndPassword(auth, email.trim(), password);
+    const credential = await authMod.createUserWithEmailAndPassword(auth, email.trim(), password);
     if (name && name.trim()) {
-        await updateProfile(credential.user, { displayName: name.trim() });
+        await authMod.updateProfile(credential.user, { displayName: name.trim() });
     }
-    await sendEmailVerification(credential.user);
+    await authMod.sendEmailVerification(credential.user);
     const idToken = await credential.user.getIdToken(true);
     return { user: credential.user, idToken };
 }
 
 export async function resendFirebaseEmailVerification(targetUser = null) {
+    const { auth, authMod } = await loadFirebaseAuth();
     const user = targetUser || auth?.currentUser;
-    if (!user) {
+    if (!user || !authMod) {
         throw new Error('Tiada sesi pengguna aktif untuk menghantar semula pautan pengesahan.');
     }
-    await sendEmailVerification(user);
+    await authMod.sendEmailVerification(user);
 }
 
 export async function sendFirebasePasswordReset(email) {
-    if (!auth) {
+    const { auth, authMod } = await loadFirebaseAuth();
+    if (!auth || !authMod) {
         throw new Error('Konfigurasi Firebase belum lengkap.');
     }
-    await sendPasswordResetEmail(auth, email.trim());
+    await authMod.sendPasswordResetEmail(auth, email.trim());
 }
 
 export async function logoutFirebase() {
-    if (!auth) return;
+    if (!firebaseEnabled || !sdkPromise) return;
     try {
-        await signOut(auth);
+        const { auth, authMod } = await loadFirebaseAuth();
+        if (auth && authMod) {
+            await authMod.signOut(auth);
+        }
     } catch {
         // Ignore signOut errors when no active Firebase client session exists
     }

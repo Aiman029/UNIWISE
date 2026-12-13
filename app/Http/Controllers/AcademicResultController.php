@@ -6,6 +6,9 @@ use App\Models\SpmResult;
 use App\Services\MeritCalculator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -71,11 +74,13 @@ class AcademicResultController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $allowedSubjects = array_merge(self::UNIVERSAL_SUBJECTS, self::AVAILABLE_ELECTIVES);
+
         $request->validate([
-            'stream' => 'required|string',
-            'results' => 'required|array|min:4',
-            'results.*.subject' => 'required|string',
-            'results.*.grade' => 'required|string|in:' . implode(',', self::GRADES),
+            'stream' => ['required', 'string', Rule::in(self::STREAMS)],
+            'results' => 'required|array|min:4|max:15',
+            'results.*.subject' => ['required', 'string', Rule::in($allowedSubjects)],
+            'results.*.grade' => ['required', 'string', Rule::in(self::GRADES)],
         ]);
 
         $subjects = array_map(fn ($r) => trim($r['subject']), $request->results);
@@ -98,20 +103,31 @@ class AcademicResultController extends Controller
 
         $userId = $request->user()->id;
         $stream = $request->stream;
+        $now = now();
 
-        // Replace previous results with updated set
-        SpmResult::where('user_id', $userId)->delete();
-
+        $rowsToInsert = [];
         foreach ($request->results as $row) {
             if (! empty($row['subject']) && ! empty($row['grade'])) {
-                SpmResult::create([
+                $rowsToInsert[] = [
                     'user_id' => $userId,
                     'stream' => $stream,
                     'subject' => trim($row['subject']),
                     'grade' => trim($row['grade']),
-                ]);
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
             }
         }
+
+        // Atomically replace previous results with bulk-inserted set
+        DB::transaction(function () use ($userId, $rowsToInsert) {
+            SpmResult::where('user_id', $userId)->delete();
+            if (!empty($rowsToInsert)) {
+                SpmResult::insert($rowsToInsert);
+            }
+        });
+
+        Cache::forget('admin_dashboard_analytics_v1');
 
         return redirect()->route('dashboard')->with('success', 'KEPUTUSAN AKADEMIK BERJAYA DISIMPAN');
     }

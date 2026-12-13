@@ -5,6 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -61,7 +64,22 @@ class UserController extends Controller
             'role' => ['required', 'in:user,admin'],
         ]);
 
-        $user->update($validated);
+        $previousRole = $user->role;
+        $user->forceFill([
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'role' => $validated['role'],
+        ])->save();
+
+        if ($previousRole !== $validated['role']) {
+            Log::warning('Admin updated user role.', [
+                'admin_id' => $request->user()?->id,
+                'target_user_id' => $user->id,
+                'from_role' => $previousRole,
+                'to_role' => $validated['role'],
+                'ip' => $request->ip(),
+            ]);
+        }
 
         return redirect()->back()->with('success', 'MAKLUMAT PENGGUNA BERJAYA DIKEMASKINI');
     }
@@ -79,7 +97,19 @@ class UserController extends Controller
         }
 
         $newStatus = $user->status === 'active' ? 'deactivated' : 'active';
-        $user->update(['status' => $newStatus]);
+        $user->forceFill(['status' => $newStatus])->save();
+
+        // Revoke all active database sessions immediately when deactivating a user
+        if ($newStatus === 'deactivated' && Schema::hasTable('sessions')) {
+            DB::table('sessions')->where('user_id', $user->id)->delete();
+        }
+
+        Log::warning('Admin toggled user account status.', [
+            'admin_id' => $request->user()?->id,
+            'target_user_id' => $user->id,
+            'new_status' => $newStatus,
+            'ip' => $request->ip(),
+        ]);
 
         $msg = $newStatus === 'deactivated' 
             ? 'AKAUN BERJAYA DINYAHAKTIFKAN' 

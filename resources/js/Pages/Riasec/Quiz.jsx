@@ -519,11 +519,11 @@ export default function Quiz({ questions = [] }) {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-[11px] sm:text-xs">
-                        {/* Current Section / Trait Progress Pill */}
+                        {/* Current Section / Progress Pill (scoring keys intentionally withheld) */}
                         <span className="bg-slate-100 text-slate-700 font-bold px-2.5 py-1 rounded-full border border-slate-200/80">
                             {isImksMode
-                                ? `Bhg. ${currentQ.section || 'A'} · ${currentQ.cluster_code || currentTrait.code}`
-                                : `Ciri ${currentTrait.name} · ${indexInCategory}/${totalInCategory}`}
+                                ? `Bhg. ${currentQ.section || 'A'} · Item ${currentQ.question_number || currentIndex + 1}/${totalQuestions}`
+                                : `Penilaian RIASEC · Item ${currentIndex + 1}/${totalQuestions}`}
                         </span>
                         <span className="text-slate-400 font-medium">
                             Dijawab: <strong className="text-slate-700">{answeredCount}</strong>/{totalQuestions}
@@ -615,22 +615,28 @@ export default function Quiz({ questions = [] }) {
                                 : 'animate-fade-in'
                         }
                     >
-                        {/* Trait / IMKS Section & Cluster Badge */}
+                        {/* Unbiased IMKS Section Badge (does not leak internal RIASEC scoring keys) */}
                         <div className="flex flex-col items-center gap-1.5">
                             <div
-                                className={`inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-full border shadow-2xs ${currentTrait.badge}`}
+                                className={`inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-full border shadow-2xs ${
+                                    isImksMode && currentQ.section === 'B'
+                                        ? 'bg-indigo-50 text-indigo-800 border-indigo-200'
+                                        : 'bg-sky-50 text-sky-800 border-sky-200'
+                                }`}
                             >
-                                <span className="text-sm leading-none">{currentTrait.emoji}</span>
+                                <Sparkles className="w-3.5 h-3.5 shrink-0" />
                                 <span>
                                     {isImksMode
-                                        ? `${currentQ.section === 'B' ? 'Bahagian B: Nama Pekerjaan' : 'Bahagian A: Tema Pekerjaan'} • ${currentQ.cluster_name || currentTrait.name}`
-                                        : `${currentTrait.name} (${currentTrait.code})`}
+                                        ? currentQ.section === 'B'
+                                            ? 'Bahagian B: Nama Pekerjaan'
+                                            : 'Bahagian A: Tema Pekerjaan'
+                                        : 'Penilaian Minat Kerjaya RIASEC'}
                                 </span>
                             </div>
                             <span className="text-xs text-slate-500 font-medium">
                                 {isImksMode
-                                    ? `Kluster ${currentQ.cluster_code} • Kategori ${currentTrait.name} (${currentTrait.code})`
-                                    : currentTrait.desc}
+                                    ? 'Inventori Minat Kerjaya Sidek (IMKS 2013) • Jawab mengikut minat sebenar anda'
+                                    : 'Jawab dengan jujur mengikut kecenderungan aktiviti harian anda'}
                             </span>
                         </div>
 

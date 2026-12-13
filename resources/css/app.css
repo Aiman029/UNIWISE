@@ -404,4 +404,33 @@ body {
         inset 0 -1px 1px rgba(15, 23, 42, 0.15);
 }
 
+@keyframes flashToastShrink {
+    from {
+        width: 100%;
+    }
+    to {
+        width: 0%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+
+    .glossy-course-card:hover,
+    .glossy-ledger-row:hover {
+        transform: none;
+    }
+
+    .glossy-course-card::after {
+        display: none;
+    }
+}
+
 

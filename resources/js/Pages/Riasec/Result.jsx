@@ -6,6 +6,7 @@ import RiasecBadges from '@/Components/RiasecBadges';
 import ImksBreakdownCard from '@/Components/ImksBreakdownCard';
 import InfoTooltip from '@/Components/InfoTooltip';
 import ModalPortal from '@/Components/ModalPortal';
+import ProgrammeCompareModal from '@/Components/ProgrammeCompareModal';
 import UpuShortlistDrawer from '@/Components/UpuShortlistDrawer';
 import { calculateAdmissionChance } from '@/Utils/admissionChance';
 import { resolveInstitutionMeta, formatCourseTitle } from '@/Utils/institutions';
@@ -27,15 +28,14 @@ import {
     X,
     FileText,
     Search,
-    Filter,
     SlidersHorizontal,
     Sparkles,
-    Target,
     TrendingUp,
-    HelpCircle,
     Compass,
     Bookmark,
     BookmarkCheck,
+    Scale,
+    RotateCcw,
 } from 'lucide-react';
 
 export default function Result({
@@ -52,6 +52,8 @@ export default function Result({
     const scoreMax = imksResult ? 10 : 5;
     const [selectedProgramme, setSelectedProgramme] = useState(null);
     const [shortlistOpen, setShortlistOpen] = useState(false);
+    const [compareIds, setCompareIds] = useState([]);
+    const [compareModalOpen, setCompareModalOpen] = useState(false);
     const {
         shortlist,
         maxChoices,
@@ -84,25 +86,60 @@ export default function Result({
         [resolvedTopTraits]
     );
 
-    // Extract unique institutions from the matched programmes
-    const institutions = useMemo(() => {
-        const set = new Set();
+    // Extract unique institutions with official logo & count from matched programmes
+    const institutionsWithMeta = useMemo(() => {
+        const map = new Map();
         programmes.forEach((p) => {
-            if (p.institution) set.add(p.institution);
+            if (!p.institution) return;
+            const existing = map.get(p.institution);
+            if (existing) {
+                existing.count += 1;
+            } else {
+                const meta = resolveInstitutionMeta(p.institution);
+                map.set(p.institution, {
+                    name: p.institution,
+                    code: meta?.code || p.institution,
+                    logo: meta?.logo || null,
+                    count: 1,
+                });
+            }
         });
-        return Array.from(set).sort();
+        return Array.from(map.values()).sort((a, b) => b.count - a.count || a.code.localeCompare(b.code));
     }, [programmes]);
 
-    // Attach calculated chance to every programme
+    // Attach calculated chance + institution metadata to every programme
     const programmesWithChance = useMemo(() => {
         return programmes.map((p) => {
             const chance = calculateAdmissionChance(meritScore, p.merit, p.notes);
+            const meta = resolveInstitutionMeta(p.institution);
+            const notesLower = (p.notes || '').toLowerCase();
             return {
                 ...p,
+                displayTitle: formatCourseTitle(p.name),
+                uniCode: meta?.code || 'IPTA',
+                uniLogo: meta?.logo || null,
+                isTVET: notesLower.includes('tvet'),
+                isInterview: notesLower.includes('temuduga'),
                 admissionChance: chance,
             };
         });
     }, [programmes, meritScore]);
+
+    const comparedProgrammes = useMemo(
+        () =>
+            compareIds
+                .map((id) => programmesWithChance.find((p) => p.id === id))
+                .filter(Boolean),
+        [compareIds, programmesWithChance]
+    );
+
+    const handleToggleCompare = (progId) => {
+        setCompareIds((prev) => {
+            if (prev.includes(progId)) return prev.filter((id) => id !== progId);
+            if (prev.length >= 3) return prev;
+            return [...prev, progId];
+        });
+    };
 
     // Statistics counts
     const stats = useMemo(() => {
@@ -305,11 +342,11 @@ export default function Result({
                 {/* IMKS 2013 Cluster & Rounded/Exact Breakdown */}
                 <ImksBreakdownCard imksResult={imksResult} />
 
-                {/* Peluang Kemasukan Quick Stats Pill Bar */}
-                <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+                {/* Peluang Kemasukan Quick Stats Pill Bar (Glossy Console + Distribution Bar) */}
+                <div className="glossy-console rounded-[26px] p-5 space-y-3.5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                            <TrendingUp className="w-4 h-4 text-sky-600" />
+                            <TrendingUp className="w-4 h-4 text-indigo-600" />
                             <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
                                 Analisis Peluang Kemasukan UPU Berdasarkan Skor Merit ({meritScore}%)
                             </h3>
@@ -322,102 +359,137 @@ export default function Result({
                                 </p>
                                 <p>
                                     • <strong>Peluang Tinggi:</strong> Merit anda sama atau melebihi purata lepas.<br />
-                                    • <strong>Berdaya Saing:</strong> Merit anda menghampiri purata lepas (beza ≤ 3.5%).<br />
+                                    • <strong>Berdaya Saing:</strong> Merit anda menghampiri purata lepas (beza &le; 3.5%).<br />
                                     • <strong>Sasaran Tinggi:</strong> Jurang merit &gt; 3.5% (pilihan aspirasi).<br />
-                                    • <strong>Temuduga / Asas:</strong> Memerlukan temu duga atau ujian khas.
+                                    • <strong>Temu Duga / Asas:</strong> Memerlukan temu duga atau ujian khas.
                                 </p>
                             </InfoTooltip>
                         </div>
-                        <span className="text-[11px] text-slate-400">
-                            Klik mana-mana lencana di bawah untuk menapis senarai
+                        <span className="text-[11px] font-semibold text-slate-500">
+                            Klik mana-mana kad di bawah untuk menapis senarai
                         </span>
                     </div>
+
+                    {/* Proportional Distribution Ratio Bar */}
+                    {stats.total > 0 && (
+                        <div className="h-2 w-full rounded-full overflow-hidden bg-slate-100 flex shadow-inner">
+                            {stats.tinggi > 0 && (
+                                <div
+                                    className="bg-emerald-500 transition-all duration-500"
+                                    style={{ width: `${(stats.tinggi / stats.total) * 100}%` }}
+                                    title={`Peluang Tinggi: ${stats.tinggi}`}
+                                />
+                            )}
+                            {stats.sederhana > 0 && (
+                                <div
+                                    className="bg-amber-400 transition-all duration-500"
+                                    style={{ width: `${(stats.sederhana / stats.total) * 100}%` }}
+                                    title={`Berdaya Saing: ${stats.sederhana}`}
+                                />
+                            )}
+                            {stats.sasaran > 0 && (
+                                <div
+                                    className="bg-sky-500 transition-all duration-500"
+                                    style={{ width: `${(stats.sasaran / stats.total) * 100}%` }}
+                                    title={`Sasaran Tinggi: ${stats.sasaran}`}
+                                />
+                            )}
+                            {stats.temuduga > 0 && (
+                                <div
+                                    className="bg-purple-500 transition-all duration-500"
+                                    style={{ width: `${(stats.temuduga / stats.total) * 100}%` }}
+                                    title={`Temu Duga / Asas: ${stats.temuduga}`}
+                                />
+                            )}
+                        </div>
+                    )}
 
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                         <button
                             type="button"
                             onClick={() => setSelectedChance(selectedChance === 'tinggi' ? 'all' : 'tinggi')}
-                            className={`p-3 rounded-xl border text-left transition flex items-center justify-between cursor-pointer ${
+                            className={`p-3 rounded-2xl border text-left transition flex items-center justify-between cursor-pointer ${
                                 selectedChance === 'tinggi'
                                     ? 'bg-emerald-600 text-white border-emerald-600 shadow-md ring-2 ring-emerald-300'
-                                    : 'bg-emerald-50/70 border-emerald-200 hover:bg-emerald-100/60 text-emerald-900'
+                                    : 'bg-emerald-50/75 border-emerald-200 hover:bg-emerald-100/70 text-emerald-900'
                             }`}
                         >
                             <div>
-                                <span className="text-[11px] font-bold block">Peluang Tinggi</span>
+                                <span className="text-[11px] font-extrabold block">Peluang Tinggi</span>
                                 <span className="text-[10px] opacity-80">Melepasi purata lepas</span>
                             </div>
-                            <span className="text-lg font-black">{stats.tinggi}</span>
+                            <span className="text-lg font-black tabular-nums">{stats.tinggi}</span>
                         </button>
 
                         <button
                             type="button"
                             onClick={() => setSelectedChance(selectedChance === 'sederhana' ? 'all' : 'sederhana')}
-                            className={`p-3 rounded-xl border text-left transition flex items-center justify-between cursor-pointer ${
+                            className={`p-3 rounded-2xl border text-left transition flex items-center justify-between cursor-pointer ${
                                 selectedChance === 'sederhana'
                                     ? 'bg-amber-500 text-white border-amber-500 shadow-md ring-2 ring-amber-300'
-                                    : 'bg-amber-50/70 border-amber-200 hover:bg-amber-100/60 text-amber-900'
+                                    : 'bg-amber-50/75 border-amber-200 hover:bg-amber-100/70 text-amber-900'
                             }`}
                         >
                             <div>
-                                <span className="text-[11px] font-bold block">Berdaya Saing</span>
-                                <span className="text-[10px] opacity-80">Hampir purata (≤ 3.5%)</span>
+                                <span className="text-[11px] font-extrabold block">Berdaya Saing</span>
+                                <span className="text-[10px] opacity-80">Hampir purata (&le; 3.5%)</span>
                             </div>
-                            <span className="text-lg font-black">{stats.sederhana}</span>
+                            <span className="text-lg font-black tabular-nums">{stats.sederhana}</span>
                         </button>
 
                         <button
                             type="button"
                             onClick={() => setSelectedChance(selectedChance === 'sasaran' ? 'all' : 'sasaran')}
-                            className={`p-3 rounded-xl border text-left transition flex items-center justify-between cursor-pointer ${
+                            className={`p-3 rounded-2xl border text-left transition flex items-center justify-between cursor-pointer ${
                                 selectedChance === 'sasaran'
                                     ? 'bg-sky-600 text-white border-sky-600 shadow-md ring-2 ring-sky-300'
-                                    : 'bg-sky-50/70 border-sky-200 hover:bg-sky-100/60 text-sky-900'
+                                    : 'bg-sky-50/75 border-sky-200 hover:bg-sky-100/70 text-sky-900'
                             }`}
                         >
                             <div>
-                                <span className="text-[11px] font-bold block">Sasaran Tinggi</span>
+                                <span className="text-[11px] font-extrabold block">Sasaran Tinggi</span>
                                 <span className="text-[10px] opacity-80">Beza &gt; 3.5% (Aspirasi)</span>
                             </div>
-                            <span className="text-lg font-black">{stats.sasaran}</span>
+                            <span className="text-lg font-black tabular-nums">{stats.sasaran}</span>
                         </button>
 
                         <button
                             type="button"
                             onClick={() => setSelectedChance(selectedChance === 'temuduga' ? 'all' : 'temuduga')}
-                            className={`p-3 rounded-xl border text-left transition flex items-center justify-between ${
+                            className={`p-3 rounded-2xl border text-left transition flex items-center justify-between cursor-pointer ${
                                 selectedChance === 'temuduga'
                                     ? 'bg-purple-600 text-white border-purple-600 shadow-md ring-2 ring-purple-300'
-                                    : 'bg-purple-50/70 border-purple-200 hover:bg-purple-100/60 text-purple-900'
+                                    : 'bg-purple-50/75 border-purple-200 hover:bg-purple-100/70 text-purple-900'
                             }`}
                         >
                             <div>
-                                <span className="text-[11px] font-bold block">Temuduga / Asas</span>
+                                <span className="text-[11px] font-extrabold block">Temu Duga / Asas</span>
                                 <span className="text-[10px] opacity-80">Ujian Khas / Terbuka</span>
                             </div>
-                            <span className="text-lg font-black">{stats.temuduga}</span>
+                            <span className="text-lg font-black tabular-nums">{stats.temuduga}</span>
                         </button>
                     </div>
                 </div>
 
-                {/* Search & Filter Toolbar */}
-                <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+                {/* Unified Glossy Search, Institution Crest Chips & RIASEC Filter Console (Zero Redundant Controls) */}
+                <div className="glossy-console rounded-[26px] p-4 sm:p-5 space-y-3.5">
                     <div className="flex flex-col md:flex-row items-center gap-3">
                         {/* Search Bar */}
                         <div className="relative w-full md:flex-1">
-                            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                             <input
                                 type="text"
                                 placeholder="Cari mengikut nama program, kod UPU (cth: UA4481001), atau universiti..."
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                className="w-full pl-10 pr-9 py-2.5 text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500 transition"
+                                className="w-full pl-10 pr-9 py-2.5 text-xs font-medium bg-white/90 border border-slate-200/90 rounded-2xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-400 transition shadow-2xs"
                             />
                             {searchQuery && (
                                 <button
                                     type="button"
                                     onClick={() => setSearchQuery('')}
-                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                                    aria-label="Kosongkan carian"
                                 >
                                     <X className="w-3.5 h-3.5" />
                                 </button>
@@ -425,7 +497,7 @@ export default function Result({
                         </div>
 
                         {/* Sort Dropdown */}
-                        <div className="flex items-center gap-2 w-full md:w-auto">
+                        <div className="flex items-center gap-2 w-full md:w-auto shrink-0">
                             <div className="flex items-center gap-1.5 text-xs font-bold text-slate-500 whitespace-nowrap">
                                 <SlidersHorizontal className="w-3.5 h-3.5" />
                                 <span>Susun:</span>
@@ -433,7 +505,7 @@ export default function Result({
                             <select
                                 value={selectedSort}
                                 onChange={(e) => setSelectedSort(e.target.value)}
-                                className="w-full md:w-auto text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                                className="w-full md:w-auto text-xs font-bold bg-white/90 border border-slate-200/90 rounded-2xl px-3 py-2.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 cursor-pointer"
                             >
                                 <option value="riasec_desc">Keserasian RIASEC + Peluang</option>
                                 <option value="chance_desc">Peluang Kemasukan Tertinggi</option>
@@ -444,66 +516,117 @@ export default function Result({
                         </div>
                     </div>
 
-                    {/* Filter Pills */}
-                    <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100 text-xs">
-                        <div className="flex items-center gap-1 text-slate-500 font-bold mr-1">
-                            <Filter className="w-3 h-3" />
-                            <span>Penapis:</span>
+                    {/* Matched Institution Crest Chips */}
+                    {institutionsWithMeta.length > 0 && (
+                        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-2 border-t border-slate-200/60">
+                            <button
+                                type="button"
+                                onClick={() => setSelectedInst('all')}
+                                className={`shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-extrabold border transition cursor-pointer ${
+                                    selectedInst === 'all'
+                                        ? 'bg-[#18133d] text-amber-300 border-[#18133d] shadow-xs'
+                                        : 'bg-white/85 text-slate-600 border-slate-200 hover:border-indigo-300'
+                                }`}
+                            >
+                                Semua IPTA ({institutionsWithMeta.length})
+                            </button>
+
+                            {institutionsWithMeta.map((inst) => {
+                                const active = selectedInst === inst.name;
+                                return (
+                                    <button
+                                        key={inst.name}
+                                        type="button"
+                                        title={inst.name}
+                                        onClick={() => setSelectedInst(active ? 'all' : inst.name)}
+                                        className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-extrabold border transition cursor-pointer ${
+                                            active
+                                                ? 'bg-[#18133d] text-white border-[#18133d] shadow-xs'
+                                                : 'bg-white/90 text-slate-700 border-slate-200 hover:border-indigo-300'
+                                        }`}
+                                    >
+                                        {inst.logo && (
+                                            <img
+                                                src={inst.logo}
+                                                alt={inst.code}
+                                                className="w-4 h-4 rounded-sm bg-white object-contain p-0.5"
+                                            />
+                                        )}
+                                        <span>{inst.code}</span>
+                                        <span
+                                            className={`px-1 rounded text-[10px] tabular-nums ${
+                                                active ? 'bg-white/20 text-amber-300' : 'bg-slate-100 text-slate-500'
+                                            }`}
+                                        >
+                                            {inst.count}
+                                        </span>
+                                    </button>
+                                );
+                            })}
                         </div>
+                    )}
 
-                        {/* University Filter */}
-                        <select
-                            value={selectedInst}
-                            onChange={(e) => setSelectedInst(e.target.value)}
-                            className="text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500 max-w-xs truncate"
-                        >
-                            <option value="all">Semua Institusi ({institutions.length})</option>
-                            {institutions.map((inst, idx) => (
-                                <option key={idx} value={inst}>
-                                    {inst}
-                                </option>
-                            ))}
-                        </select>
+                    {/* Level + Padanan Penuh + RIASEC Spectrum Chips */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/60">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                            {[
+                                { id: 'all', label: 'Semua Peringkat' },
+                                { id: 'Diploma', label: 'Diploma' },
+                                { id: 'Foundation', label: 'Asasi' },
+                                { id: 'Certificate', label: 'Sijil' },
+                            ].map((lvl) => {
+                                const active = selectedLevel === lvl.id;
+                                return (
+                                    <button
+                                        key={lvl.id}
+                                        type="button"
+                                        onClick={() => setSelectedLevel(active && lvl.id !== 'all' ? 'all' : lvl.id)}
+                                        className={`px-2.5 py-1 rounded-xl text-[11px] font-extrabold border transition cursor-pointer ${
+                                            active
+                                                ? 'bg-[#18133d] text-white border-[#18133d]'
+                                                : 'bg-white/85 text-slate-700 border-slate-200 hover:border-indigo-300'
+                                        }`}
+                                    >
+                                        {lvl.label}
+                                    </button>
+                                );
+                            })}
 
-                        {/* Level Filter */}
-                        <select
-                            value={selectedLevel}
-                            onChange={(e) => setSelectedLevel(e.target.value)}
-                            className="text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500"
-                        >
-                            <option value="all">Semua Peringkat</option>
-                            <option value="Diploma">Diploma Sahaja</option>
-                            <option value="Foundation">Asasi Sahaja</option>
-                            <option value="Certificate">Sijil Sahaja</option>
-                        </select>
+                            <span className="hidden sm:inline-block h-4 w-px bg-slate-200 mx-0.5" />
 
-                        {/* Peluang Filter */}
-                        <select
-                            value={selectedChance}
-                            onChange={(e) => setSelectedChance(e.target.value)}
-                            className="text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500"
-                        >
-                            <option value="all">Semua Peluang</option>
-                            <option value="tinggi">🟢 Peluang Tinggi</option>
-                            <option value="sederhana">🟡 Berdaya Saing</option>
-                            <option value="sasaran">🔵 Sasaran Tinggi</option>
-                            <option value="temuduga">🟣 Temuduga / Terbuka</option>
-                        </select>
+                            <button
+                                type="button"
+                                onClick={() => setSelectedRiasec(selectedRiasec === 'full_match' ? 'all' : 'full_match')}
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-extrabold border transition cursor-pointer ${
+                                    selectedRiasec === 'full_match'
+                                        ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white border-indigo-600 shadow-xs'
+                                        : 'bg-violet-50 text-violet-800 border-violet-200 hover:border-violet-400'
+                                }`}
+                            >
+                                <Sparkles className="w-3 h-3" />
+                                <span>Padanan Penuh</span>
+                            </button>
 
-                        {/* RIASEC Dimension Filter */}
-                        <select
-                            value={selectedRiasec}
-                            onChange={(e) => setSelectedRiasec(e.target.value)}
-                            className="text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500"
-                        >
-                            <option value="all">Semua Dimensi RIASEC</option>
-                            <option value="full_match">✨ Padanan Penuh (Semua Trait)</option>
-                            {RIASEC_ORDER.map((trait) => (
-                                <option key={trait} value={trait}>
-                                    {RIASEC_META[trait]?.code} - {RIASEC_META[trait]?.labelMs}
-                                </option>
-                            ))}
-                        </select>
+                            {RIASEC_ORDER.map((trait) => {
+                                const meta = RIASEC_META[trait];
+                                const active = selectedRiasec === trait;
+                                return (
+                                    <button
+                                        key={trait}
+                                        type="button"
+                                        onClick={() => setSelectedRiasec(active ? 'all' : trait)}
+                                        className={`inline-flex items-center gap-1 px-2 py-1 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
+                                            active
+                                                ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                                                : 'bg-white/85 text-slate-600 border-slate-200 hover:border-indigo-300'
+                                        }`}
+                                    >
+                                        <span className="font-black">{meta.code}</span>
+                                        <span className="hidden sm:inline">{meta.labelMs}</span>
+                                    </button>
+                                );
+                            })}
+                        </div>
 
                         {(searchQuery || selectedInst !== 'all' || selectedLevel !== 'all' || selectedChance !== 'all' || selectedRiasec !== 'all') && (
                             <button
@@ -515,33 +638,31 @@ export default function Result({
                                     setSelectedChance('all');
                                     setSelectedRiasec('all');
                                 }}
-                                className="text-xs font-bold text-rose-600 hover:text-rose-700 underline ml-auto"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-extrabold text-rose-600 hover:text-white bg-rose-50 hover:bg-rose-600 border border-rose-200 transition cursor-pointer"
                             >
-                                Reset Penapis
+                                <RotateCcw className="w-3 h-3" />
+                                <span>Reset</span>
                             </button>
                         )}
                     </div>
                 </div>
 
-                {/* Matched Programmes Section matching Figure 3.2.1.4.5 */}
+                {/* Matched Programmes Section */}
                 <div className="space-y-4">
-                    {/* Quick Legend & Next Steps Guide */}
-                    <div className="bg-gradient-to-r from-slate-50 via-sky-50/60 to-indigo-50/50 rounded-2xl p-4 border border-slate-200/90 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs">
-                        <div className="space-y-1">
-                            <div className="font-extrabold text-slate-900 flex items-center gap-1.5">
-                                <Info className="w-4 h-4 text-sky-600 shrink-0" />
-                                <span>Cara Membaca Kad Program &amp; Langkah Seterusnya</span>
-                            </div>
-                            <p className="text-slate-600 leading-relaxed">
-                                Setiap kursus memaparkan <strong>2–3 lencana RIASEC</strong> (<strong>Utama</strong> + sub-tret). Tanda <strong className="text-emerald-700">✓</strong> menunjukkan tret itu sepadan dengan profil anda. Utamakan program bertanda <strong>Peluang Tinggi</strong> dan klik <strong>"Lihat Butiran"</strong> untuk menyemak syarat khas atau temu duga UPU.
-                            </p>
+                    {/* Compact 1-Line Micro Legend */}
+                    <div className="bg-sky-50/80 rounded-2xl px-4 py-2.5 border border-sky-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="flex items-center gap-2 text-slate-700">
+                            <Info className="w-4 h-4 text-sky-600 shrink-0" />
+                            <span>
+                                Lencana <strong className="text-emerald-700">✓</strong> menandakan dimensi RIASEC sepadan dengan profil anda. Klik <strong>BUTIRAN</strong> untuk syarat khas atau ikon <Scale className="w-3.5 h-3.5 inline text-indigo-600" /> untuk banding.
+                            </span>
                         </div>
                         <Link
                             href="/directory"
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-200 font-bold transition shrink-0 self-start lg:self-auto shadow-2xs"
+                            className="inline-flex items-center gap-1 text-xs font-extrabold text-indigo-700 hover:text-indigo-900 shrink-0"
                         >
                             <span>Terokai Semua IPTA</span>
-                            <ArrowRight className="w-3.5 h-3.5 text-sky-600" />
+                            <ArrowRight className="w-3.5 h-3.5" />
                         </Link>
                     </div>
 
@@ -650,8 +771,25 @@ export default function Result({
                                             </div>
                                         </div>
 
-                                        {/* Action Buttons: Save UPU + Details */}
+                                        {/* Action Buttons: Compare + Save UPU + Details */}
                                         <div className="relative z-10 flex items-center justify-end gap-2 md:self-center shrink-0">
+                                            <button
+                                                type="button"
+                                                onClick={() => handleToggleCompare(prog.id)}
+                                                title={
+                                                    compareIds.includes(prog.id)
+                                                        ? 'Keluarkan dari perbandingan'
+                                                        : 'Banding sebelah-menyebelah (maks 3)'
+                                                }
+                                                className={`p-2.5 rounded-xl border transition cursor-pointer ${
+                                                    compareIds.includes(prog.id)
+                                                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                                                        : 'bg-white hover:bg-indigo-50 text-slate-500 hover:text-indigo-700 border-slate-200'
+                                                }`}
+                                            >
+                                                <Scale className="w-4 h-4" />
+                                            </button>
+
                                             <button
                                                 type="button"
                                                 onClick={() => toggleItem(prog)}
@@ -818,6 +956,82 @@ export default function Result({
                     </div>
                 )}
             </ModalPortal>
+            {/* Floating Glossy Comparison Dock */}
+            {comparedProgrammes.length > 0 && (
+                <div className="fixed bottom-16 md:bottom-5 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-24px)] max-w-2xl bg-[#130f30]/95 backdrop-blur-xl text-white rounded-2xl px-4 py-3 shadow-2xl border border-indigo-400/35 flex flex-wrap items-center justify-between gap-3 animate-scale-up">
+                    <div className="flex items-center gap-2 min-w-0 flex-1 overflow-x-auto">
+                        <span className="inline-flex items-center gap-1 text-xs font-extrabold text-amber-300 shrink-0 mr-1">
+                            <Scale className="w-4 h-4" />
+                            <span>Banding ({comparedProgrammes.length}/3):</span>
+                        </span>
+
+                        {comparedProgrammes.map((cp) => (
+                            <span
+                                key={cp.id}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/12 border border-white/15 text-[11px] font-bold shrink-0"
+                            >
+                                {cp.uniLogo && (
+                                    <img
+                                        src={cp.uniLogo}
+                                        alt={cp.uniCode}
+                                        className="w-4 h-4 rounded-sm bg-white p-0.5 object-contain"
+                                    />
+                                )}
+                                <span className="font-mono text-amber-300">{cp.code}</span>
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setCompareIds((prev) => prev.filter((id) => id !== cp.id))
+                                    }
+                                    className="text-slate-300 hover:text-white cursor-pointer"
+                                    aria-label="Buang"
+                                >
+                                    <X className="w-3 h-3" />
+                                </button>
+                            </span>
+                        ))}
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                        <button
+                            type="button"
+                            onClick={() => setCompareIds([])}
+                            className="text-[11px] font-bold text-slate-300 hover:text-white px-2 py-1 cursor-pointer"
+                        >
+                            Batal
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setCompareModalOpen(true)}
+                            className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black shadow transition cursor-pointer"
+                        >
+                            Bandingkan Sekarang
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            <ProgrammeCompareModal
+                open={compareModalOpen}
+                onClose={() => setCompareModalOpen(false)}
+                programmes={comparedProgrammes}
+                onRemoveProgramme={(id) => {
+                    setCompareIds((prev) => {
+                        const next = prev.filter((x) => x !== id);
+                        if (next.length === 0) setCompareModalOpen(false);
+                        return next;
+                    });
+                }}
+                onClearAll={() => {
+                    setCompareIds([]);
+                    setCompareModalOpen(false);
+                }}
+                effectiveMeritScore={meritScore}
+                hasRiasecProfile={resolvedTopTraits.length > 0}
+                isSavedFn={isSaved}
+                onToggleSave={(prog) => toggleItem(prog)}
+            />
+
             <UpuShortlistDrawer
                 open={shortlistOpen}
                 onClose={() => setShortlistOpen(false)}

@@ -7,11 +7,10 @@ import {
     HelpCircle,
     Sliders,
     LogOut,
-    CheckCircle,
-    AlertCircle,
     Shield,
 } from 'lucide-react';
 import { CardSkeleton } from '@/Components/Skeleton';
+import FlashToast from '@/Components/FlashToast';
 import { logoutFirebase } from '@/lib/firebase';
 
 export default function AdminLayout({ children, activePage = 'dashboard' }) {
@@ -91,24 +90,8 @@ export default function AdminLayout({ children, activePage = 'dashboard' }) {
                 </div>
             </header>
 
-            {/* Flash Banners */}
-            {flash?.success && (
-                <div className="bg-emerald-600 text-white px-6 py-3 shadow-md flex items-center text-sm font-semibold tracking-wide animate-fade-in">
-                    <div className="flex items-center gap-2 max-w-7xl mx-auto w-full">
-                        <CheckCircle className="w-5 h-5 flex-shrink-0" />
-                        <span>{flash.success}</span>
-                    </div>
-                </div>
-            )}
-
-            {flash?.error && (
-                <div className="bg-rose-600 text-white px-6 py-3 shadow-md flex items-center text-sm font-semibold tracking-wide animate-fade-in">
-                    <div className="flex items-center gap-2 max-w-7xl mx-auto w-full">
-                        <AlertCircle className="w-5 h-5 flex-shrink-0" />
-                        <span>{flash.error}</span>
-                    </div>
-                </div>
-            )}
+            {/* Auto-dismissing Floating Flash Toast */}
+            <FlashToast flash={flash} />
 
             <div className="flex-1 flex">
                 {/* Left Sidebar (Deep Indigo matching UniWise Brand) */}

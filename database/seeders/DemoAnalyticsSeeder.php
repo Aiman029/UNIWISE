@@ -118,16 +118,16 @@ class DemoAnalyticsSeeder extends Seeder
         ];
 
         foreach ($students as $stu) {
-            $user = User::firstOrCreate(
-                ['email' => $stu['email']],
-                [
+            $user = User::firstOrNew(['email' => $stu['email']]);
+            if (! $user->exists) {
+                $user->forceFill([
                     'name' => $stu['name'],
                     'password' => Hash::make('password123'),
                     'role' => 'user',
                     'status' => 'active',
                     'created_at' => now()->subDays($stu['days_ago'] + 1),
-                ]
-            );
+                ])->save();
+            }
 
             // Seed basic SPM subjects
             SpmResult::where('user_id', $user->id)->delete();

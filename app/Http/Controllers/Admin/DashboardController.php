@@ -11,12 +11,25 @@ use App\Models\SpmResult;
 use App\Models\University;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class DashboardController extends Controller
 {
     public function index(Request $request): Response
+    {
+        $payload = Cache::remember('admin_dashboard_analytics_v1', 300, function () {
+            return $this->computeAnalyticsPayload();
+        });
+
+        return Inertia::render('Admin/Dashboard', $payload);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function computeAnalyticsPayload(): array
     {
         // 1. Core Summary Stats
         $totalUsers = User::where('role', 'user')->count();
@@ -107,9 +120,20 @@ class DashboardController extends Controller
             ->take(5)
             ->get();
 
-        // 7. SPM Academic Stream Breakdown (Science vs Arts)
-        $scienceUsers = SpmResult::where('stream', 'science')->distinct('user_id')->count('user_id');
-        $artsUsers = SpmResult::where('stream', 'arts')->distinct('user_id')->count('user_id');
+        // 7. SPM Academic Stream Breakdown (supports both full BM stream labels & demo 'science'/'arts' labels)
+        $scienceUsers = SpmResult::where(function ($q) {
+            $q->where('stream', 'science')
+                ->orWhere('stream', 'like', 'STEM%');
+        })->distinct('user_id')->count('user_id');
+
+        $artsUsers = SpmResult::where(function ($q) {
+            $q->where('stream', 'arts')
+                ->orWhere(function ($sub) {
+                    $sub->whereNotNull('stream')
+                        ->where('stream', '!=', 'science')
+                        ->where('stream', 'not like', 'STEM%');
+                });
+        })->distinct('user_id')->count('user_id');
         $totalStreamUsers = $scienceUsers + $artsUsers;
 
         $streamBreakdown = [
@@ -123,17 +147,26 @@ class DashboardController extends Controller
             ],
         ];
 
-        // 8. Programme Type Matched by Merit per Figure 3.2.1.1.6
+        // 8. Programme Type Matched by Merit (single grouped SQL queries instead of 6 separate count queries)
+        $rawLevelCounts = Programme::selectRaw('level, count(*) as c')
+            ->groupBy('level')
+            ->pluck('c', 'level');
+
+        $rawMatchedByLevel = Recommendation::join('programmes', 'recommendations.programme_id', '=', 'programmes.id')
+            ->selectRaw('programmes.level as level, count(*) as c')
+            ->groupBy('programmes.level')
+            ->pluck('c', 'level');
+
         $levelCounts = [
-            'Diploma' => Programme::where('level', 'Diploma')->count(),
-            'Foundation' => Programme::where('level', 'Foundation')->count(),
-            'Certificate' => Programme::where('level', 'Certificate')->count(),
+            'Diploma' => (int) ($rawLevelCounts['Diploma'] ?? 0),
+            'Foundation' => (int) ($rawLevelCounts['Foundation'] ?? 0),
+            'Certificate' => (int) ($rawLevelCounts['Certificate'] ?? 0),
         ];
 
         $matchedByLevel = [
-            'Diploma' => Recommendation::whereHas('programme', fn ($q) => $q->where('level', 'Diploma'))->count(),
-            'Foundation' => Recommendation::whereHas('programme', fn ($q) => $q->where('level', 'Foundation'))->count(),
-            'Certificate' => Recommendation::whereHas('programme', fn ($q) => $q->where('level', 'Certificate'))->count(),
+            'Diploma' => (int) ($rawMatchedByLevel['Diploma'] ?? 0),
+            'Foundation' => (int) ($rawMatchedByLevel['Foundation'] ?? 0),
+            'Certificate' => (int) ($rawMatchedByLevel['Certificate'] ?? 0),
         ];
 
         // 9. System Activity Feed
@@ -182,7 +215,7 @@ class DashboardController extends Controller
         usort($activities, fn ($a, $b) => $b['timestamp'] <=> $a['timestamp']);
         $activities = array_slice($activities, 0, 6);
 
-        return Inertia::render('Admin/Dashboard', [
+        return [
             'stats' => [
                 'totalUsers' => $totalUsers,
                 'totalAssessments' => $totalAssessments,
@@ -205,6 +238,6 @@ class DashboardController extends Controller
                 'matched' => array_values($matchedByLevel),
             ],
             'activities' => $activities,
-        ]);
+        ];
     }
 }

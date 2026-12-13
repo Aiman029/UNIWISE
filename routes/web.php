@@ -20,8 +20,14 @@ Route::get('kenali-riasec', function () {
     return Inertia::render('KenaliRiasec');
 })->name('kenali-riasec');
 
-// Public Course & University Explorer Directory (SRS Enhancement)
-Route::get('directory', [\App\Http\Controllers\DirectoryController::class, 'index'])->name('directory.index');
+// Public Course & University Explorer Directory (Protected with Anti-Scraping & Rate Limiting)
+Route::get('directory', [\App\Http\Controllers\DirectoryController::class, 'index'])
+    ->middleware(['anti.scrape:page', 'throttle:directory-browse'])
+    ->name('directory.index');
+
+Route::get('directory/programme/{programme}', [\App\Http\Controllers\DirectoryController::class, 'show'])
+    ->middleware(['anti.scrape:xhr', 'throttle:directory-detail'])
+    ->name('directory.programme.show');
 
 // Guest routes
 Route::middleware('guest')->group(function () {
@@ -35,8 +41,8 @@ Route::middleware('guest')->group(function () {
         ->name('auth.firebase');
 });
 
-// Authenticated user routes
-Route::middleware('auth')->group(function () {
+// Authenticated user routes (require active account status)
+Route::middleware(['auth', 'active'])->group(function () {
     Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 
     Route::get('dashboard', [\App\Http\Controllers\DashboardController::class, 'index'])->name('dashboard');
@@ -44,18 +50,26 @@ Route::middleware('auth')->group(function () {
     // User Profile
     Route::get('profile', [\App\Http\Controllers\ProfileController::class, 'show'])->name('profile.show');
     Route::get('profile/edit', [\App\Http\Controllers\ProfileController::class, 'edit'])->name('profile.edit');
-    Route::post('profile', [\App\Http\Controllers\ProfileController::class, 'update'])->name('profile.update');
+    Route::post('profile', [\App\Http\Controllers\ProfileController::class, 'update'])
+        ->middleware('throttle:student-write')
+        ->name('profile.update');
 
     // SPM Academic Results
     Route::get('spm-results', [\App\Http\Controllers\AcademicResultController::class, 'index'])->name('spm-results.index');
-    Route::post('spm-results', [\App\Http\Controllers\AcademicResultController::class, 'store'])->name('spm-results.store');
+    Route::post('spm-results', [\App\Http\Controllers\AcademicResultController::class, 'store'])
+        ->middleware('throttle:student-write')
+        ->name('spm-results.store');
 
     // RIASEC Assessment & Recommendations
     Route::get('riasec', [\App\Http\Controllers\RiasecController::class, 'index'])->name('riasec.index');
     Route::get('riasec/quiz', [\App\Http\Controllers\RiasecController::class, 'quiz'])->name('riasec.quiz');
-    Route::post('riasec/submit', [\App\Http\Controllers\RiasecController::class, 'submit'])->name('riasec.submit');
+    Route::post('riasec/submit', [\App\Http\Controllers\RiasecController::class, 'submit'])
+        ->middleware('throttle:riasec-submit')
+        ->name('riasec.submit');
     Route::get('riasec/result/{sessionId}', [\App\Http\Controllers\RiasecController::class, 'result'])->name('riasec.result');
-    Route::get('programmes/{id}', [\App\Http\Controllers\RiasecController::class, 'programmeDetails'])->name('programmes.show');
+    Route::get('programmes/{id}', [\App\Http\Controllers\RiasecController::class, 'programmeDetails'])
+        ->middleware(['anti.scrape:page', 'throttle:directory-detail'])
+        ->name('programmes.show');
 
     // Recommendation History
     Route::get('history', [\App\Http\Controllers\HistoryController::class, 'index'])->name('history.index');
@@ -63,7 +77,7 @@ Route::middleware('auth')->group(function () {
 });
 
 // Admin-only routes
-Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
+Route::middleware(['auth', 'active', 'admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('dashboard', [\App\Http\Controllers\Admin\DashboardController::class, 'index'])->name('dashboard');
 
     // User Accounts Management (SRS 3.2.1.6)

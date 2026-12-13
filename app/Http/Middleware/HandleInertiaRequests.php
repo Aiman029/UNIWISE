@@ -44,7 +44,7 @@ class HandleInertiaRequests extends Middleware
                     'email' => $request->user()->email,
                     'role' => $request->user()->role,
                     'status' => $request->user()->status,
-                    'avatar' => $request->user()->avatar ? asset('storage/' . $request->user()->avatar) : null,
+                    'avatar' => $request->user()->avatarUrl(),
                 ] : null,
             ],
             'flash' => [

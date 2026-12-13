@@ -21,7 +21,7 @@ class ProfileController extends Controller
                 'email' => $request->user()->email,
                 'role' => $request->user()->role,
                 'status' => $request->user()->status,
-                'avatar' => $request->user()->avatar ? asset('storage/' . $request->user()->avatar) : null,
+                'avatar' => $request->user()->avatarUrl(),
             ],
         ]);
     }
@@ -33,7 +33,7 @@ class ProfileController extends Controller
                 'id' => $request->user()->id,
                 'name' => $request->user()->name,
                 'email' => $request->user()->email,
-                'avatar' => $request->user()->avatar ? asset('storage/' . $request->user()->avatar) : null,
+                'avatar' => $request->user()->avatarUrl(),
             ],
         ]);
     }
@@ -46,8 +46,10 @@ class ProfileController extends Controller
             'name' => 'required|string|max:255',
             'avatar' => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
             'current_password' => 'nullable|string',
-            'new_password' => ['nullable', 'string', Password::min(6), 'confirmed'],
+            'new_password' => ['nullable', 'string', Password::min(8)->letters()->numbers(), 'confirmed'],
         ]);
+
+        $passwordChanged = false;
 
         // If trying to change password
         if ($request->filled('new_password')) {
@@ -58,11 +60,12 @@ class ProfileController extends Controller
             }
 
             $user->password = Hash::make($request->new_password);
+            $passwordChanged = true;
         }
 
         // If uploading avatar
         if ($request->hasFile('avatar')) {
-            if ($user->avatar && Storage::disk('public')->exists($user->avatar)) {
+            if ($user->avatar && ! str_starts_with($user->avatar, 'https://') && Storage::disk('public')->exists($user->avatar)) {
                 Storage::disk('public')->delete($user->avatar);
             }
             $path = $request->file('avatar')->store('avatars', 'public');
@@ -71,6 +74,10 @@ class ProfileController extends Controller
 
         $user->name = $request->name;
         $user->save();
+
+        if ($passwordChanged) {
+            $request->session()->regenerate();
+        }
 
         return redirect()->route('profile.show')->with('success', 'PROFIL BERJAYA DIKEMASKINI');
     }

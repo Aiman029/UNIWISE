@@ -7,6 +7,7 @@ use App\Models\Programme;
 use App\Models\RecommendationRule;
 use App\Models\University;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -95,6 +96,9 @@ class ProgrammeController extends Controller
             ]);
         }
 
+        Cache::forget('directory_catalog_v1');
+        Cache::forget('admin_dashboard_analytics_v1');
+
         return redirect()->back()->with('success', 'PROGRAM BAHARU BERJAYA DITAMBAH');
     }
 
@@ -115,6 +119,9 @@ class ProgrammeController extends Controller
 
         $programme->update($validated);
 
+        Cache::forget('directory_catalog_v1');
+        Cache::forget('admin_dashboard_analytics_v1');
+
         return redirect()->back()->with('success', 'PROGRAM BERJAYA DIKEMASKINI');
     }
 
@@ -124,6 +131,9 @@ class ProgrammeController extends Controller
     public function destroy(Programme $programme)
     {
         $programme->delete();
+
+        Cache::forget('directory_catalog_v1');
+        Cache::forget('admin_dashboard_analytics_v1');
 
         return redirect()->back()->with('success', 'PROGRAM BERJAYA DIPADAM');
     }

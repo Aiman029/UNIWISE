@@ -24,8 +24,6 @@ class User extends Authenticatable
         'email',
         'password',
         'auth_provider',
-        'role',
-        'status',
         'avatar',
     ];
 
@@ -82,5 +80,21 @@ class User extends Authenticatable
     public function isAdmin(): bool
     {
         return $this->role === 'admin';
+    }
+
+    /**
+     * Resolve a safe public URL for the user's avatar (either local storage path or validated HTTPS URL).
+     */
+    public function avatarUrl(): ?string
+    {
+        if (! $this->avatar) {
+            return null;
+        }
+
+        if (str_starts_with($this->avatar, 'https://')) {
+            return $this->avatar;
+        }
+
+        return asset('storage/' . ltrim($this->avatar, '/'));
     }
 }

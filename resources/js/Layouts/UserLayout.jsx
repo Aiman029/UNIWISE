@@ -9,8 +9,6 @@ import {
     History as HistoryIcon,
     School,
     LogOut,
-    CheckCircle,
-    AlertCircle,
     X,
     Menu,
     LogIn,
@@ -23,6 +21,7 @@ import {
 } from 'lucide-react';
 import { PageSkeleton } from '@/Components/Skeleton';
 import HelpGuideDrawer from '@/Components/HelpGuideDrawer';
+import FlashToast from '@/Components/FlashToast';
 import { logoutFirebase } from '@/lib/firebase';
 
 export default function UserLayout({ children, activePage = 'dashboard' }) {
@@ -307,24 +306,8 @@ export default function UserLayout({ children, activePage = 'dashboard' }) {
                 </div>
             )}
 
-            {/* Flash Banners */}
-            {flash?.success && (
-                <div className="bg-emerald-600 text-white px-5 py-3 shadow-sm flex items-center justify-between text-xs sm:text-sm font-bold tracking-wide animate-fade-in border-b border-emerald-700">
-                    <div className="flex items-center gap-2.5 max-w-7xl mx-auto w-full">
-                        <CheckCircle className="w-4 h-4 flex-shrink-0" />
-                        <span>{flash.success}</span>
-                    </div>
-                </div>
-            )}
-
-            {flash?.error && (
-                <div className="bg-rose-600 text-white px-5 py-3 shadow-sm flex items-center justify-between text-xs sm:text-sm font-bold tracking-wide animate-fade-in border-b border-rose-700">
-                    <div className="flex items-center gap-2.5 max-w-7xl mx-auto w-full">
-                        <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                        <span>{flash.error}</span>
-                    </div>
-                </div>
-            )}
+            {/* Auto-dismissing Floating Flash Toast */}
+            <FlashToast flash={flash} />
 
             <div className="flex-1 flex relative">
                 {/* Mobile Drawer Backdrop */}

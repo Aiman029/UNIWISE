@@ -1,5 +1,5 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { Head, Link, usePage } from '@inertiajs/react';
+import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import UserLayout from '@/Layouts/UserLayout';
 import RiasecBadges from '@/Components/RiasecBadges';
 import ModalPortal from '@/Components/ModalPortal';
@@ -20,7 +20,6 @@ import {
     Search,
     CheckCircle2,
     X,
-    GraduationCap,
     Cpu,
     Wrench,
     ChevronLeft,
@@ -95,7 +94,6 @@ const TRAIT_REFRACTION = {
     },
 };
 
-// Direct DOM CSS variable update for 60fps cursor spotlight reflection without React re-renders
 function handleCardPointerMove(e) {
     const rect = e.currentTarget.getBoundingClientRect();
     e.currentTarget.style.setProperty('--spot-x', `${e.clientX - rect.left}px`);
@@ -104,7 +102,12 @@ function handleCardPointerMove(e) {
 
 export default function Index({
     programmes = [],
+    pagination = { current_page: 1, last_page: 1, per_page: 12, total: 0 },
+    filters = {},
     universities = [],
+    facetCounts = { all: 0, Diploma: 0, Foundation: 0, Certificate: 0, stem: 0, tvet: 0, temuduga: 0, tinggi: 0 },
+    meritRange = null,
+    totalCatalogCount = 0,
     userMeritScore = null,
     userTopTraits = [],
 }) {
@@ -112,17 +115,35 @@ export default function Index({
     const userId = auth?.user?.id;
 
     const searchInputRef = useRef(null);
+    const debounceRef = useRef(null);
+
     const [selectedProgramme, setSelectedProgramme] = useState(null);
-    const [viewMode, setViewMode] = useState('grid');
     const [expandAllInstitutions, setExpandAllInstitutions] = useState(false);
 
+    // On-demand requirement cache (never sent in bulk list payloads to prevent scraping)
+    const [requirementCache, setRequirementCache] = useState({});
+    const [loadingReqIds, setLoadingReqIds] = useState({});
+
+    // Server-synced filter state
+    const [searchQuery, setSearchQuery] = useState(filters.q || '');
+    const [selectedInst, setSelectedInst] = useState(filters.inst || 'all');
+    const [selectedLevel, setSelectedLevel] = useState(filters.level || 'all');
+    const [selectedTag, setSelectedTag] = useState(filters.tag || 'all');
+    const [selectedRiasec, setSelectedRiasec] = useState(filters.riasec || 'all');
+    const [selectedChance, setSelectedChance] = useState(filters.chance || 'all');
+    const [selectedSort, setSelectedSort] = useState(filters.sort || 'merit_desc');
+    const [viewMode, setViewMode] = useState(filters.view === 'ledger' ? 'ledger' : 'grid');
+    const [onlySavedFilter, setOnlySavedFilter] = useState(Boolean(filters.only_saved));
+
     // Interactive "What-If" Merit Simulator state
-    const [simulatorOpen, setSimulatorOpen] = useState(false);
-    const [simulatedMerit, setSimulatedMerit] = useState(null);
+    const [simulatorOpen, setSimulatorOpen] = useState(filters.sim_merit !== null && filters.sim_merit !== undefined);
+    const [simulatedMerit, setSimulatedMerit] = useState(
+        filters.sim_merit !== null && filters.sim_merit !== undefined ? Number(filters.sim_merit) : null
+    );
     const effectiveMeritScore = simulatedMerit !== null ? simulatedMerit : userMeritScore;
     const isSimulating = simulatedMerit !== null;
 
-    // Persistent UPU 1–12 Shortlist & Side-by-Side Comparison (up to 3)
+    // Persistent UPU 1–12 Shortlist & Side-by-Side Comparison (up to 3 cached across pages!)
     const {
         shortlist,
         maxChoices,
@@ -134,9 +155,9 @@ export default function Index({
         formatSlipText,
     } = useUpuShortlist(userId);
     const [shortlistDrawerOpen, setShortlistDrawerOpen] = useState(false);
-    const [onlySavedFilter, setOnlySavedFilter] = useState(false);
 
-    const [compareIds, setCompareIds] = useState([]);
+    // Store compared programme objects so selections survive pagination across server pages
+    const [comparedItems, setComparedItems] = useState([]);
     const [compareModalOpen, setCompareModalOpen] = useState(false);
     const [toastMessage, setToastMessage] = useState('');
 
@@ -145,6 +166,103 @@ export default function Index({
         window.clearTimeout(window.__uniwiseDirToast);
         window.__uniwiseDirToast = window.setTimeout(() => setToastMessage(''), 2400);
     };
+
+    // Fetch single programme entry_requirement on demand via anti-scrape XHR endpoint
+    const fetchProgrammeRequirement = useCallback(
+        async (progId) => {
+            if (!progId || requirementCache[progId] !== undefined || loadingReqIds[progId]) {
+                return;
+            }
+            setLoadingReqIds((prev) => ({ ...prev, [progId]: true }));
+            try {
+                const res = await fetch(`/directory/programme/${progId}`, {
+                    method: 'GET',
+                    credentials: 'same-origin',
+                    headers: {
+                        Accept: 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    setRequirementCache((prev) => ({
+                        ...prev,
+                        [progId]: data.entry_requirement || '',
+                    }));
+                } else if (res.status === 429) {
+                    showToast('Terlalu banyak permintaan. Sila tunggu sebentar.');
+                }
+            } catch {
+                // Keep graceful fallback
+            } finally {
+                setLoadingReqIds((prev) => ({ ...prev, [progId]: false }));
+            }
+        },
+        [requirementCache, loadingReqIds]
+    );
+
+    // Server-side Inertia query helper
+    const visitDirectory = useCallback(
+        (overrides = {}) => {
+            const next = {
+                q: overrides.q !== undefined ? overrides.q : searchQuery,
+                inst: overrides.inst !== undefined ? overrides.inst : selectedInst,
+                level: overrides.level !== undefined ? overrides.level : selectedLevel,
+                tag: overrides.tag !== undefined ? overrides.tag : selectedTag,
+                riasec: overrides.riasec !== undefined ? overrides.riasec : selectedRiasec,
+                chance: overrides.chance !== undefined ? overrides.chance : selectedChance,
+                sort: overrides.sort !== undefined ? overrides.sort : selectedSort,
+                view: overrides.view !== undefined ? overrides.view : viewMode,
+                sim_merit: overrides.sim_merit !== undefined ? overrides.sim_merit : simulatedMerit,
+                only_saved: overrides.only_saved !== undefined ? overrides.only_saved : onlySavedFilter,
+                page: overrides.page !== undefined ? overrides.page : 1,
+            };
+
+            const params = {};
+            if (next.q && next.q.trim()) params.q = next.q.trim();
+            if (next.inst && next.inst !== 'all') params.inst = next.inst;
+            if (next.level && next.level !== 'all') params.level = next.level;
+            if (next.tag && next.tag !== 'all') params.tag = next.tag;
+            if (next.riasec && next.riasec !== 'all') params.riasec = next.riasec;
+            if (next.chance && next.chance !== 'all') params.chance = next.chance;
+            if (next.sort) params.sort = next.sort;
+            if (next.view && next.view !== 'grid') params.view = next.view;
+            if (next.sim_merit !== null && next.sim_merit !== undefined) params.sim_merit = next.sim_merit;
+            if (next.only_saved && shortlist.length > 0) {
+                params.saved = shortlist.map((s) => s.id).join(',');
+            }
+            if (next.page && next.page > 1) params.page = next.page;
+
+            router.get('/directory', params, {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+            });
+        },
+        [
+            searchQuery,
+            selectedInst,
+            selectedLevel,
+            selectedTag,
+            selectedRiasec,
+            selectedChance,
+            selectedSort,
+            viewMode,
+            simulatedMerit,
+            onlySavedFilter,
+            shortlist,
+        ]
+    );
+
+    const scheduleVisit = useCallback(
+        (overrides, delay = 280) => {
+            if (debounceRef.current) window.clearTimeout(debounceRef.current);
+            debounceRef.current = window.setTimeout(() => {
+                visitDirectory(overrides);
+            }, delay);
+        },
+        [visitDirectory]
+    );
 
     // Keyboard shortcut: press '/' or 'Ctrl+K' to focus instant search
     useEffect(() => {
@@ -163,24 +281,6 @@ export default function Index({
         return () => window.removeEventListener('keydown', onKeyDown);
     }, []);
 
-    // Unified filter state
-    const [searchQuery, setSearchQuery] = useState('');
-    const [selectedInst, setSelectedInst] = useState('all');
-    const [selectedLevel, setSelectedLevel] = useState('all');
-    const [selectedTag, setSelectedTag] = useState('all');
-    const [selectedRiasec, setSelectedRiasec] = useState('all');
-    const [selectedChance, setSelectedChance] = useState('all');
-    const [selectedSort, setSelectedSort] = useState(
-        userTopTraits?.length > 0
-            ? 'riasec_desc'
-            : userMeritScore
-            ? 'chance_desc'
-            : 'merit_desc'
-    );
-
-    const [currentPage, setCurrentPage] = useState(1);
-    const itemsPerPage = viewMode === 'ledger' ? 18 : 12;
-
     const userTopTraitNames = useMemo(
         () => (Array.isArray(userTopTraits) ? userTopTraits.map((t) => t.trait).filter(Boolean) : []),
         [userTopTraits]
@@ -191,7 +291,6 @@ export default function Index({
         [userTopTraitNames]
     );
 
-    // Lookup map from institution name -> university object
     const universityByName = useMemo(() => {
         const map = new Map();
         (universities || []).forEach((u) => {
@@ -205,9 +304,8 @@ export default function Index({
     const getUniversity = (institutionName) =>
         resolveInstitutionMeta(institutionName, universityByName);
 
-    // Enrich programmes with live effectiveMeritScore (reacts immediately to What-If Simulator!)
-    const enrichedProgrammes = useMemo(() => {
-        return programmes.map((p) => {
+    const enrichItem = useCallback(
+        (p) => {
             const uni = resolveInstitutionMeta(p.institution, universityByName);
             const chance = effectiveMeritScore
                 ? calculateAdmissionChance(effectiveMeritScore, p.merit, p.notes)
@@ -217,6 +315,7 @@ export default function Index({
 
             return {
                 ...p,
+                entry_requirement: requirementCache[p.id] ?? p.entry_requirement ?? null,
                 displayTitle: formatCourseTitle(p.name),
                 uni,
                 uniCode: uni?.code || 'IPTA',
@@ -228,10 +327,38 @@ export default function Index({
                 isInterview: notesLower.includes('temuduga'),
                 admissionChance: chance,
             };
-        });
-    }, [programmes, universityByName, effectiveMeritScore]);
+        },
+        [universityByName, effectiveMeritScore, requirementCache]
+    );
 
-    const savedIdSet = useMemo(() => new Set(shortlist.map((s) => s.id)), [shortlist]);
+    // Current server-paginated page slice enriched for glossy cards
+    const paginatedProgrammes = useMemo(
+        () => programmes.map(enrichItem),
+        [programmes, enrichItem]
+    );
+
+    // Compared programmes enriched with latest simulated merit & on-demand requirements
+    const comparedProgrammes = useMemo(
+        () => comparedItems.map(enrichItem),
+        [comparedItems, enrichItem]
+    );
+
+    const compareIdSet = useMemo(
+        () => new Set(comparedItems.map((c) => c.id)),
+        [comparedItems]
+    );
+
+    // Open single-programme dossier modal & fetch its entry_requirement on demand
+    const openProgrammeDossier = (prog) => {
+        setSelectedProgramme(prog);
+        fetchProgrammeRequirement(prog.id);
+    };
+
+    // Open side-by-side comparison modal & fetch requirements on demand for the 1–3 compared items
+    const openCompareModal = () => {
+        comparedItems.forEach((item) => fetchProgrammeRequirement(item.id));
+        setCompareModalOpen(true);
+    };
 
     const handleToggleBookmark = (prog, e) => {
         if (e) e.stopPropagation();
@@ -242,206 +369,31 @@ export default function Index({
             showToast(`Disimpan ke Pilihan UPU (#${res.count}).`);
         } else {
             showToast('Dikeluarkan daripada Pilihan UPU.');
+            if (onlySavedFilter && res.count === 0) {
+                setOnlySavedFilter(false);
+                visitDirectory({ only_saved: false, page: 1 });
+            }
         }
     };
 
-    const handleToggleCompare = (progId, e) => {
+    const handleToggleCompare = (prog, e) => {
         if (e) e.stopPropagation();
-        setCompareIds((prev) => {
-            if (prev.includes(progId)) {
-                return prev.filter((id) => id !== progId);
+        setComparedItems((prev) => {
+            if (prev.some((item) => item.id === prog.id)) {
+                return prev.filter((item) => item.id !== prog.id);
             }
             if (prev.length >= 3) {
                 showToast('Maksimum 3 program boleh dibandingkan serentak.');
                 return prev;
             }
-            return [...prev, progId];
+            return [...prev, prog];
         });
     };
 
-    const comparedProgrammes = useMemo(
-        () =>
-            compareIds
-                .map((id) => enrichedProgrammes.find((p) => p.id === id))
-                .filter(Boolean),
-        [compareIds, enrichedProgrammes]
-    );
-
-    // Helper predicate matching all filters EXCEPT institution
-    const matchesNonInstitutionFilters = (p) => {
-        if (onlySavedFilter && !savedIdSet.has(p.id)) return false;
-
-        if (searchQuery.trim()) {
-            const q = searchQuery.trim().toLowerCase();
-            const matchName = p.name?.toLowerCase().includes(q);
-            const matchCode = p.code?.toLowerCase().includes(q);
-            const matchInst = p.institution?.toLowerCase().includes(q);
-            const matchAcronym = p.uniCode?.toLowerCase().includes(q);
-            if (!matchName && !matchCode && !matchInst && !matchAcronym) return false;
-        }
-
-        if (selectedLevel !== 'all' && p.level !== selectedLevel) return false;
-
-        if (selectedTag !== 'all') {
-            if (selectedTag === 'stem' && !p.isSTEM) return false;
-            if (selectedTag === 'tvet' && !p.isTVET) return false;
-            if (selectedTag === 'temuduga' && !p.isInterview) return false;
-        }
-
-        if (selectedRiasec !== 'all') {
-            if (selectedRiasec === 'my_top') {
-                const overlap = p.riasecTypes.filter((t) => userTopTraitNames.includes(t));
-                const required = userTopTraitNames.length >= 2 ? 2 : 1;
-                if (overlap.length < required) return false;
-            } else if (!p.riasecTypes.includes(selectedRiasec)) {
-                return false;
-            }
-        }
-
-        if (effectiveMeritScore && selectedChance !== 'all') {
-            if (selectedChance === 'tinggi' && p.admissionChance?.status !== 'tinggi') return false;
-            if (selectedChance === 'sederhana' && p.admissionChance?.status !== 'sederhana') return false;
-            if (selectedChance === 'sasaran' && p.admissionChance?.status !== 'sasaran') return false;
-            if (
-                selectedChance === 'temuduga' &&
-                !['temuduga', 'terbuka'].includes(p.admissionChance?.status)
-            ) {
-                return false;
-            }
-        }
-
-        return true;
-    };
-
-    // Live programme counts per institution
-    const institutionsWithCounts = useMemo(() => {
-        const counts = new Map();
-        const totalCounts = new Map();
-
-        enrichedProgrammes.forEach((p) => {
-            const key = (p.institution || '').trim();
-            totalCounts.set(key, (totalCounts.get(key) || 0) + 1);
-            if (matchesNonInstitutionFilters(p)) {
-                counts.set(key, (counts.get(key) || 0) + 1);
-            }
-        });
-
-        return (universities || [])
-            .map((u) => ({
-                ...u,
-                matchCount: counts.get(u.name) || 0,
-                totalCount: totalCounts.get(u.name) || 0,
-            }))
-            .sort((a, b) => b.totalCount - a.totalCount || a.code.localeCompare(b.code));
-    }, [
-        universities,
-        enrichedProgrammes,
-        onlySavedFilter,
-        savedIdSet,
-        searchQuery,
-        selectedLevel,
-        selectedTag,
-        selectedRiasec,
-        selectedChance,
-        effectiveMeritScore,
-        userTopTraitNames,
-    ]);
-
-    // Live facet counts for Level, Category & High Chance within current Institution + Search scope
-    const facetCounts = useMemo(() => {
-        const base = enrichedProgrammes.filter((p) => {
-            if (selectedInst !== 'all' && p.institution !== selectedInst) return false;
-            if (onlySavedFilter && !savedIdSet.has(p.id)) return false;
-            if (searchQuery.trim()) {
-                const q = searchQuery.trim().toLowerCase();
-                if (
-                    !p.name?.toLowerCase().includes(q) &&
-                    !p.code?.toLowerCase().includes(q) &&
-                    !p.institution?.toLowerCase().includes(q) &&
-                    !p.uniCode?.toLowerCase().includes(q)
-                ) {
-                    return false;
-                }
-            }
-            return true;
-        });
-
-        return {
-            all: base.length,
-            Diploma: base.filter((p) => p.level === 'Diploma').length,
-            Foundation: base.filter((p) => p.level === 'Foundation').length,
-            Certificate: base.filter((p) => p.level === 'Certificate').length,
-            stem: base.filter((p) => p.isSTEM).length,
-            tvet: base.filter((p) => p.isTVET).length,
-            temuduga: base.filter((p) => p.isInterview).length,
-            tinggi: base.filter((p) => p.admissionChance?.status === 'tinggi').length,
-        };
-    }, [enrichedProgrammes, selectedInst, onlySavedFilter, savedIdSet, searchQuery]);
-
-    // Final filtered & sorted programmes
-    const filteredProgrammes = useMemo(() => {
-        const list = enrichedProgrammes.filter((p) => {
-            if (selectedInst !== 'all' && p.institution !== selectedInst) return false;
-            return matchesNonInstitutionFilters(p);
-        });
-
-        list.sort((a, b) => {
-            if (selectedSort === 'riasec_desc' && userTopTraitNames.length > 0) {
-                const diffRiasec = (b.riasec_match?.score ?? 0) - (a.riasec_match?.score ?? 0);
-                if (diffRiasec !== 0) return diffRiasec;
-            }
-            if (selectedSort === 'chance_desc' && effectiveMeritScore) {
-                if (a.admissionChance?.priority !== b.admissionChance?.priority) {
-                    return (a.admissionChance?.priority ?? 9) - (b.admissionChance?.priority ?? 9);
-                }
-                return (b.admissionChance?.scoreDiff ?? -999) - (a.admissionChance?.scoreDiff ?? -999);
-            }
-            if (selectedSort === 'merit_desc') {
-                return (Number(b.merit) || 0) - (Number(a.merit) || 0);
-            }
-            if (selectedSort === 'merit_asc') {
-                const mA = Number(a.merit) > 0 ? Number(a.merit) : 999;
-                const mB = Number(b.merit) > 0 ? Number(b.merit) : 999;
-                return mA - mB;
-            }
-            if (selectedSort === 'code_asc') {
-                return (a.code || '').localeCompare(b.code || '');
-            }
-            return a.displayTitle.localeCompare(b.displayTitle);
-        });
-
-        return list;
-    }, [
-        enrichedProgrammes,
-        selectedInst,
-        onlySavedFilter,
-        savedIdSet,
-        searchQuery,
-        selectedLevel,
-        selectedTag,
-        selectedRiasec,
-        selectedChance,
-        selectedSort,
-        effectiveMeritScore,
-        userTopTraitNames,
-    ]);
-
-    // Live keep-in-sync selectedProgramme when simulator merit changes
     const liveSelectedProgramme = useMemo(() => {
         if (!selectedProgramme) return null;
-        return enrichedProgrammes.find((p) => p.id === selectedProgramme.id) || selectedProgramme;
-    }, [selectedProgramme, enrichedProgrammes]);
-
-    const meritRange = useMemo(() => {
-        const numeric = filteredProgrammes
-            .map((p) => Number(p.merit))
-            .filter((v) => !Number.isNaN(v) && v > 0);
-        if (numeric.length === 0) return null;
-        return {
-            min: Math.min(...numeric).toFixed(1),
-            max: Math.max(...numeric).toFixed(1),
-        };
-    }, [filteredProgrammes]);
+        return enrichItem(selectedProgramme);
+    }, [selectedProgramme, enrichItem]);
 
     const activeUniversity = useMemo(
         () => (selectedInst !== 'all' ? getUniversity(selectedInst) : null),
@@ -465,20 +417,21 @@ export default function Index({
         setSelectedRiasec('all');
         setSelectedChance('all');
         setOnlySavedFilter(false);
-        setCurrentPage(1);
+        visitDirectory({
+            q: '',
+            inst: 'all',
+            level: 'all',
+            tag: 'all',
+            riasec: 'all',
+            chance: 'all',
+            only_saved: false,
+            page: 1,
+        });
     };
 
-    const handleFilterChange = (setter, val) => {
-        setter(val);
-        setCurrentPage(1);
-    };
-
-    const totalPages = Math.max(1, Math.ceil(filteredProgrammes.length / itemsPerPage));
-    const safePage = Math.min(currentPage, totalPages);
-    const paginatedProgrammes = useMemo(() => {
-        const start = (safePage - 1) * itemsPerPage;
-        return filteredProgrammes.slice(start, start + itemsPerPage);
-    }, [filteredProgrammes, safePage, itemsPerPage]);
+    const safePage = pagination.current_page || 1;
+    const totalPages = pagination.last_page || 1;
+    const totalFiltered = pagination.total ?? paginatedProgrammes.length;
 
     return (
         <UserLayout activePage="directory">
@@ -496,7 +449,6 @@ export default function Index({
                 {/* 1. EDITORIAL SPLIT MASTHEAD + DYNAMIC INSTITUTION SPOTLIGHT */}
                 <section className="glossy-dark-stage rounded-[28px] p-6 md:p-8 text-white overflow-hidden">
                     <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-                        {/* Left Editorial Identity */}
                         <div className="space-y-3 max-w-2xl">
                             <div className="flex flex-wrap items-center gap-2">
                                 <span className="px-2.5 py-1 rounded-md text-[10px] font-mono font-extrabold uppercase tracking-[0.18em] bg-white/10 text-amber-300 border border-white/15">
@@ -515,7 +467,6 @@ export default function Index({
                                     : 'Direktori Program IPTA & TVET Awam'}
                             </h1>
 
-                            {/* Personal Readiness + Interactive Tools Strip */}
                             <div className="flex flex-wrap items-center gap-2 pt-1">
                                 {effectiveMeritScore ? (
                                     <button
@@ -541,6 +492,7 @@ export default function Index({
                                         onClick={() => {
                                             setSimulatorOpen(true);
                                             setSimulatedMerit(75);
+                                            visitDirectory({ sim_merit: 75, sort: 'chance_desc', page: 1 });
                                         }}
                                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/18 text-sky-100 border border-white/15 text-xs font-bold transition cursor-pointer"
                                     >
@@ -552,12 +504,11 @@ export default function Index({
                                 {hollandCodeString ? (
                                     <button
                                         type="button"
-                                        onClick={() =>
-                                            handleFilterChange(
-                                                setSelectedRiasec,
-                                                selectedRiasec === 'my_top' ? 'all' : 'my_top'
-                                            )
-                                        }
+                                        onClick={() => {
+                                            const next = selectedRiasec === 'my_top' ? 'all' : 'my_top';
+                                            setSelectedRiasec(next);
+                                            visitDirectory({ riasec: next, page: 1 });
+                                        }}
                                         className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer ${
                                             selectedRiasec === 'my_top'
                                                 ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-md shadow-amber-400/25'
@@ -580,7 +531,6 @@ export default function Index({
                                     </Link>
                                 )}
 
-                                {/* Persistent UPU 1–12 Shortlist Drawer Trigger */}
                                 <button
                                     type="button"
                                     onClick={() => setShortlistDrawerOpen(true)}
@@ -594,7 +544,6 @@ export default function Index({
                             </div>
                         </div>
 
-                        {/* Right Dynamic Spotlight Pedestal */}
                         {activeUniversity ? (
                             <div className="flex items-center gap-4 bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-4 lg:min-w-[330px] shadow-inner">
                                 <div className="w-16 h-16 rounded-2xl bg-white p-2 flex items-center justify-center shrink-0 shadow-lg">
@@ -615,15 +564,18 @@ export default function Index({
                                         </span>
                                         <button
                                             type="button"
-                                            onClick={() => handleFilterChange(setSelectedInst, 'all')}
+                                            onClick={() => {
+                                                setSelectedInst('all');
+                                                visitDirectory({ inst: 'all', page: 1 });
+                                            }}
                                             className="inline-flex items-center gap-1 text-[11px] font-bold text-sky-200 hover:text-white bg-white/10 hover:bg-white/20 px-2 py-0.5 rounded-lg transition cursor-pointer"
                                         >
                                             <X className="w-3 h-3" /> Semua
                                         </button>
                                     </div>
                                     <div className="text-xs text-slate-200 font-semibold">
-                                        <strong className="text-white text-sm">{filteredProgrammes.length}</strong>{' '}
-                                        program sepadan
+                                        <strong className="text-white text-sm">{totalFiltered}</strong> program
+                                        sepadan
                                         {meritRange && (
                                             <span className="text-sky-200/90">
                                                 {' '}
@@ -641,10 +593,10 @@ export default function Index({
                                     </span>
                                     <div className="flex items-baseline gap-1.5">
                                         <span className="text-2xl font-black text-white tabular-nums">
-                                            {filteredProgrammes.length}
+                                            {totalFiltered}
                                         </span>
                                         <span className="text-xs text-sky-200/80 font-semibold">
-                                            / {enrichedProgrammes.length} kursus
+                                            / {totalCatalogCount} kursus
                                         </span>
                                     </div>
                                 </div>
@@ -690,10 +642,12 @@ export default function Index({
                                     step="0.5"
                                     value={effectiveMeritScore ?? 75}
                                     onChange={(e) => {
-                                        setSimulatedMerit(Number(e.target.value));
-                                        if (selectedSort === 'merit_desc') {
-                                            setSelectedSort('chance_desc');
-                                        }
+                                        const val = Number(e.target.value);
+                                        setSimulatedMerit(val);
+                                        const nextSort =
+                                            selectedSort === 'merit_desc' ? 'chance_desc' : selectedSort;
+                                        if (nextSort !== selectedSort) setSelectedSort(nextSort);
+                                        scheduleVisit({ sim_merit: val, sort: nextSort, page: 1 }, 240);
                                     }}
                                     className="flex-1 accent-amber-400 cursor-pointer h-2 rounded-lg bg-white/20"
                                 />
@@ -706,7 +660,10 @@ export default function Index({
                                         <button
                                             key={preset}
                                             type="button"
-                                            onClick={() => setSimulatedMerit(preset)}
+                                            onClick={() => {
+                                                setSimulatedMerit(preset);
+                                                visitDirectory({ sim_merit: preset, page: 1 });
+                                            }}
                                             className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-extrabold text-white transition cursor-pointer"
                                         >
                                             {preset}%
@@ -715,7 +672,10 @@ export default function Index({
                                     {isSimulating && (
                                         <button
                                             type="button"
-                                            onClick={() => setSimulatedMerit(null)}
+                                            onClick={() => {
+                                                setSimulatedMerit(null);
+                                                visitDirectory({ sim_merit: null, page: 1 });
+                                            }}
                                             className="px-2.5 py-1 rounded-lg bg-rose-500/30 hover:bg-rose-500/50 text-[10px] font-extrabold text-rose-100 border border-rose-300/30 transition cursor-pointer"
                                         >
                                             {userMeritScore ? `Asal (${userMeritScore}%)` : 'Tutup'}
@@ -728,18 +688,21 @@ export default function Index({
                 </section>
 
                 {/* 2. UNIFIED GLOSSY INSTITUTION CREST DOCK */}
-                {institutionsWithCounts.length > 0 && (
+                {universities.length > 0 && (
                     <section className="glossy-console rounded-[26px] p-4 sm:p-5 space-y-3">
                         <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
                                 <span className="w-2 h-2 rounded-full bg-indigo-600" />
                                 <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
-                                    Institusi Awam ({institutionsWithCounts.length})
+                                    Institusi Awam ({universities.length})
                                 </h2>
                                 {selectedInst !== 'all' && (
                                     <button
                                         type="button"
-                                        onClick={() => handleFilterChange(setSelectedInst, 'all')}
+                                        onClick={() => {
+                                            setSelectedInst('all');
+                                            visitDirectory({ inst: 'all', page: 1 });
+                                        }}
                                         className="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 underline cursor-pointer"
                                     >
                                         Papar Semua
@@ -768,7 +731,7 @@ export default function Index({
                                     : 'flex items-center gap-2.5 overflow-x-auto pb-1.5'
                             }
                         >
-                            {institutionsWithCounts.map((uni) => {
+                            {universities.map((uni) => {
                                 const isActive = selectedInst === uni.name;
                                 const isDimmed = uni.matchCount === 0 && !isActive;
 
@@ -777,12 +740,11 @@ export default function Index({
                                         key={uni.id ?? uni.code}
                                         type="button"
                                         title={`${uni.name} (${uni.matchCount} kursus)`}
-                                        onClick={() =>
-                                            handleFilterChange(
-                                                setSelectedInst,
-                                                isActive ? 'all' : uni.name
-                                            )
-                                        }
+                                        onClick={() => {
+                                            const next = isActive ? 'all' : uni.name;
+                                            setSelectedInst(next);
+                                            visitDirectory({ inst: next, page: 1 });
+                                        }}
                                         className={`glossy-crest-tile group shrink-0 flex flex-col items-center justify-between rounded-2xl px-2 py-2 cursor-pointer ${
                                             expandAllInstitutions ? 'w-full h-[86px]' : 'w-[92px] h-[86px]'
                                         } ${
@@ -836,7 +798,6 @@ export default function Index({
 
                 {/* 3. SINGLE TACTILE COMMAND & HOLLAND FILTER CONSOLE */}
                 <section className="glossy-console rounded-[26px] p-4 sm:p-5 space-y-3.5">
-                    {/* Top Row: Instant Search (with '/' shortcut) + Sort + Simulator Toggle + View Switcher */}
                     <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
                         <div className="relative flex-1">
                             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -845,13 +806,20 @@ export default function Index({
                                 type="text"
                                 placeholder="Cari nama program, kod UPU (cth: UE4481001), atau singkatan UM / UITM / UPSI..."
                                 value={searchQuery}
-                                onChange={(e) => handleFilterChange(setSearchQuery, e.target.value)}
+                                onChange={(e) => {
+                                    const val = e.target.value;
+                                    setSearchQuery(val);
+                                    scheduleVisit({ q: val, page: 1 }, 280);
+                                }}
                                 className="w-full pl-10 pr-12 py-2.5 rounded-2xl border border-slate-200/90 bg-white/90 text-xs sm:text-sm font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-400 shadow-2xs transition"
                             />
                             {searchQuery ? (
                                 <button
                                     type="button"
-                                    onClick={() => handleFilterChange(setSearchQuery, '')}
+                                    onClick={() => {
+                                        setSearchQuery('');
+                                        visitDirectory({ q: '', page: 1 });
+                                    }}
                                     className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-0.5 cursor-pointer"
                                     aria-label="Kosongkan carian"
                                 >
@@ -869,7 +837,11 @@ export default function Index({
                                 <ArrowUpDown className="w-3.5 h-3.5 text-slate-400 absolute left-3 pointer-events-none" />
                                 <select
                                     value={selectedSort}
-                                    onChange={(e) => handleFilterChange(setSelectedSort, e.target.value)}
+                                    onChange={(e) => {
+                                        const val = e.target.value;
+                                        setSelectedSort(val);
+                                        visitDirectory({ sort: val, page: 1 });
+                                    }}
                                     className="w-full md:w-52 pl-8 pr-3 py-2.5 rounded-2xl border border-slate-200/90 bg-white/90 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 cursor-pointer"
                                 >
                                     {userTopTraitNames.length > 0 && (
@@ -885,7 +857,6 @@ export default function Index({
                                 </select>
                             </div>
 
-                            {/* Glossy View Switcher: Grid Kaca vs Senarai Padat */}
                             <div
                                 className="inline-flex items-center p-1 rounded-2xl bg-slate-100/90 border border-slate-200/80"
                                 role="group"
@@ -895,7 +866,7 @@ export default function Index({
                                     type="button"
                                     onClick={() => {
                                         setViewMode('grid');
-                                        setCurrentPage(1);
+                                        visitDirectory({ view: 'grid', page: 1 });
                                     }}
                                     title="Paparan Kad Kaca"
                                     className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${
@@ -911,7 +882,7 @@ export default function Index({
                                     type="button"
                                     onClick={() => {
                                         setViewMode('ledger');
-                                        setCurrentPage(1);
+                                        visitDirectory({ view: 'ledger', page: 1 });
                                     }}
                                     title="Paparan Senarai Padat"
                                     className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${
@@ -941,12 +912,11 @@ export default function Index({
                                     <button
                                         key={lvl.id}
                                         type="button"
-                                        onClick={() =>
-                                            handleFilterChange(
-                                                setSelectedLevel,
-                                                active && lvl.id !== 'all' ? 'all' : lvl.id
-                                            )
-                                        }
+                                        onClick={() => {
+                                            const next = active && lvl.id !== 'all' ? 'all' : lvl.id;
+                                            setSelectedLevel(next);
+                                            visitDirectory({ level: next, page: 1 });
+                                        }}
                                         className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
                                             active
                                                 ? 'bg-[#18133d] text-white border-[#18133d] shadow-sm'
@@ -980,9 +950,11 @@ export default function Index({
                                     <button
                                         key={tag.id}
                                         type="button"
-                                        onClick={() =>
-                                            handleFilterChange(setSelectedTag, active ? 'all' : tag.id)
-                                        }
+                                        onClick={() => {
+                                            const next = active ? 'all' : tag.id;
+                                            setSelectedTag(next);
+                                            visitDirectory({ tag: next, page: 1 });
+                                        }}
                                         className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
                                             active
                                                 ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
@@ -1005,7 +977,11 @@ export default function Index({
                             {shortlist.length > 0 && (
                                 <button
                                     type="button"
-                                    onClick={() => handleFilterChange(setOnlySavedFilter, !onlySavedFilter)}
+                                    onClick={() => {
+                                        const next = !onlySavedFilter;
+                                        setOnlySavedFilter(next);
+                                        visitDirectory({ only_saved: next, page: 1 });
+                                    }}
                                     className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
                                         onlySavedFilter
                                             ? 'bg-amber-400 text-slate-950 border-amber-400 shadow-sm'
@@ -1018,7 +994,6 @@ export default function Index({
                             )}
                         </div>
 
-                        {/* Admission Chance Filter Chips */}
                         {effectiveMeritScore && (
                             <div className="flex flex-wrap items-center gap-1">
                                 {[
@@ -1031,9 +1006,11 @@ export default function Index({
                                         <button
                                             key={ch.id}
                                             type="button"
-                                            onClick={() =>
-                                                handleFilterChange(setSelectedChance, active ? 'all' : ch.id)
-                                            }
+                                            onClick={() => {
+                                                const next = active ? 'all' : ch.id;
+                                                setSelectedChance(next);
+                                                visitDirectory({ chance: next, page: 1 });
+                                            }}
                                             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
                                                 active
                                                     ? 'bg-slate-900 text-white border-slate-900'
@@ -1059,12 +1036,11 @@ export default function Index({
                             {userTopTraitNames.length > 0 && (
                                 <button
                                     type="button"
-                                    onClick={() =>
-                                        handleFilterChange(
-                                            setSelectedRiasec,
-                                            selectedRiasec === 'my_top' ? 'all' : 'my_top'
-                                        )
-                                    }
+                                    onClick={() => {
+                                        const next = selectedRiasec === 'my_top' ? 'all' : 'my_top';
+                                        setSelectedRiasec(next);
+                                        visitDirectory({ riasec: next, page: 1 });
+                                    }}
                                     className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-extrabold border transition cursor-pointer ${
                                         selectedRiasec === 'my_top'
                                             ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white border-indigo-600 shadow-sm'
@@ -1084,9 +1060,11 @@ export default function Index({
                                     <button
                                         key={trait}
                                         type="button"
-                                        onClick={() =>
-                                            handleFilterChange(setSelectedRiasec, active ? 'all' : trait)
-                                        }
+                                        onClick={() => {
+                                            const next = active ? 'all' : trait;
+                                            setSelectedRiasec(next);
+                                            visitDirectory({ riasec: next, page: 1 });
+                                        }}
                                         className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold border transition shadow-2xs cursor-pointer ${
                                             active ? theme.chipActive : theme.chipIdle
                                         }`}
@@ -1125,7 +1103,7 @@ export default function Index({
                                 const hasNumericMerit = prog.merit && Number(prog.merit) > 0;
                                 const meritValue = hasNumericMerit ? Number(prog.merit) : 0;
                                 const saved = isSaved(prog.id);
-                                const isCompared = compareIds.includes(prog.id);
+                                const isCompared = compareIdSet.has(prog.id);
 
                                 return (
                                     <article
@@ -1133,22 +1111,20 @@ export default function Index({
                                         role="button"
                                         tabIndex={0}
                                         onMouseMove={handleCardPointerMove}
-                                        onClick={() => setSelectedProgramme(prog)}
+                                        onClick={() => openProgrammeDossier(prog)}
                                         onKeyDown={(e) => {
                                             if (e.key === 'Enter' || e.key === ' ') {
                                                 e.preventDefault();
-                                                setSelectedProgramme(prog);
+                                                openProgrammeDossier(prog);
                                             }
                                         }}
                                         className={`glossy-course-card rounded-[26px] flex flex-col justify-between cursor-pointer group focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
                                             isCompared ? 'ring-2 ring-indigo-500' : ''
                                         }`}
                                     >
-                                        {/* Top Jewel Refractive Accent Ribbon */}
                                         <div className={`h-1.5 w-full bg-gradient-to-r ${theme.bar}`} />
 
                                         <div className="relative z-10 p-5 flex-1 flex flex-col justify-between gap-4">
-                                            {/* Card Top: Official University Crest + Code & Quick Actions */}
                                             <div className="space-y-3">
                                                 <div className="flex items-start justify-between gap-2">
                                                     <div className="flex items-center gap-2.5 min-w-0">
@@ -1181,14 +1157,13 @@ export default function Index({
                                                         </div>
                                                     </div>
 
-                                                    {/* UPU Code + Micro Bookmark & Compare Triggers */}
                                                     <div className="flex items-center gap-1 shrink-0">
                                                         <span className="px-2 py-1 rounded-lg text-[10px] font-mono font-extrabold bg-slate-900/90 text-amber-300 shadow-2xs">
                                                             {prog.code}
                                                         </span>
                                                         <button
                                                             type="button"
-                                                            onClick={(e) => handleToggleCompare(prog.id, e)}
+                                                            onClick={(e) => handleToggleCompare(prog, e)}
                                                             title={
                                                                 isCompared
                                                                     ? 'Keluarkan dari perbandingan'
@@ -1225,12 +1200,10 @@ export default function Index({
                                                     </div>
                                                 </div>
 
-                                                {/* Editorial Smart-Cased Course Title */}
                                                 <h3 className="text-[15px] font-extrabold text-slate-900 group-hover:text-indigo-700 leading-snug transition-colors line-clamp-2">
                                                     {prog.displayTitle}
                                                 </h3>
 
-                                                {/* Non-redundant RIASEC + Special Track Pills */}
                                                 <div className="flex flex-wrap items-center gap-1.5">
                                                     <RiasecBadges
                                                         programme={prog}
@@ -1256,7 +1229,6 @@ export default function Index({
                                                 </div>
                                             </div>
 
-                                            {/* Recessed Glossy Liquid Merit Meter */}
                                             <div className="glossy-merit-well rounded-2xl p-3 space-y-2">
                                                 <div className="flex items-center justify-between gap-2">
                                                     <div className="flex items-baseline gap-1.5">
@@ -1329,7 +1301,6 @@ export default function Index({
                             })}
                         </section>
                     ) : (
-                        /* Mode B: High-Density Glossy Compact Ledger Rows */
                         <section className="space-y-2.5">
                             {paginatedProgrammes.map((prog) => {
                                 const theme =
@@ -1341,18 +1312,18 @@ export default function Index({
                                 const hasNumericMerit = prog.merit && Number(prog.merit) > 0;
                                 const meritValue = hasNumericMerit ? Number(prog.merit) : 0;
                                 const saved = isSaved(prog.id);
-                                const isCompared = compareIds.includes(prog.id);
+                                const isCompared = compareIdSet.has(prog.id);
 
                                 return (
                                     <div
                                         key={prog.id}
                                         role="button"
                                         tabIndex={0}
-                                        onClick={() => setSelectedProgramme(prog)}
+                                        onClick={() => openProgrammeDossier(prog)}
                                         onKeyDown={(e) => {
                                             if (e.key === 'Enter' || e.key === ' ') {
                                                 e.preventDefault();
-                                                setSelectedProgramme(prog);
+                                                openProgrammeDossier(prog);
                                             }
                                         }}
                                         className={`glossy-ledger-row rounded-2xl p-3.5 sm:px-5 flex flex-col md:flex-row md:items-center justify-between gap-3 cursor-pointer group focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
@@ -1438,7 +1409,7 @@ export default function Index({
 
                                             <button
                                                 type="button"
-                                                onClick={(e) => handleToggleCompare(prog.id, e)}
+                                                onClick={(e) => handleToggleCompare(prog, e)}
                                                 title="Banding sebelah-menyebelah"
                                                 className={`p-1.5 rounded-xl border transition cursor-pointer ${
                                                     isCompared
@@ -1495,7 +1466,7 @@ export default function Index({
                     </div>
                 )}
 
-                {/* 5. PAGINATION BAR */}
+                {/* 5. SERVER-SIDE PAGINATION BAR */}
                 {totalPages > 1 && (
                     <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
                         <span className="text-xs font-semibold text-slate-500">
@@ -1506,7 +1477,7 @@ export default function Index({
                         <div className="flex items-center gap-1.5">
                             <button
                                 type="button"
-                                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                                onClick={() => visitDirectory({ page: Math.max(1, safePage - 1) })}
                                 disabled={safePage === 1}
                                 className="p-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-35 disabled:pointer-events-none transition shadow-2xs cursor-pointer"
                                 aria-label="Halaman sebelumnya"
@@ -1533,7 +1504,7 @@ export default function Index({
                                             )}
                                             <button
                                                 type="button"
-                                                onClick={() => setCurrentPage(page)}
+                                                onClick={() => visitDirectory({ page })}
                                                 className={`w-9 h-9 rounded-xl text-xs font-extrabold transition cursor-pointer ${
                                                     safePage === page
                                                         ? 'bg-[#18133d] text-amber-300 shadow-md'
@@ -1548,7 +1519,7 @@ export default function Index({
 
                             <button
                                 type="button"
-                                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                                onClick={() => visitDirectory({ page: Math.min(totalPages, safePage + 1) })}
                                 disabled={safePage === totalPages}
                                 className="p-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-35 disabled:pointer-events-none transition shadow-2xs cursor-pointer"
                                 aria-label="Halaman seterusnya"
@@ -1559,7 +1530,7 @@ export default function Index({
                     </div>
                 )}
 
-                {/* FLOATING GLOSSY COMPARISON DOCK (Slides up when 1–3 courses selected) */}
+                {/* FLOATING GLOSSY COMPARISON DOCK */}
                 {comparedProgrammes.length > 0 && (
                     <div className="fixed bottom-16 md:bottom-5 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-24px)] max-w-2xl bg-[#130f30]/95 backdrop-blur-xl text-white rounded-2xl px-4 py-3 shadow-2xl border border-indigo-400/35 flex flex-wrap items-center justify-between gap-3 animate-scale-up">
                         <div className="flex items-center gap-2 min-w-0 flex-1 overflow-x-auto">
@@ -1584,7 +1555,9 @@ export default function Index({
                                     <button
                                         type="button"
                                         onClick={() =>
-                                            setCompareIds((prev) => prev.filter((id) => id !== cp.id))
+                                            setComparedItems((prev) =>
+                                                prev.filter((item) => item.id !== cp.id)
+                                            )
                                         }
                                         className="text-slate-300 hover:text-white cursor-pointer"
                                         aria-label="Buang"
@@ -1598,14 +1571,14 @@ export default function Index({
                         <div className="flex items-center gap-2 shrink-0">
                             <button
                                 type="button"
-                                onClick={() => setCompareIds([])}
+                                onClick={() => setComparedItems([])}
                                 className="text-[11px] font-bold text-slate-300 hover:text-white px-2 py-1 cursor-pointer"
                             >
                                 Batal
                             </button>
                             <button
                                 type="button"
-                                onClick={() => setCompareModalOpen(true)}
+                                onClick={openCompareModal}
                                 className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black shadow transition cursor-pointer"
                             >
                                 Bandingkan Sekarang
@@ -1620,14 +1593,14 @@ export default function Index({
                     onClose={() => setCompareModalOpen(false)}
                     programmes={comparedProgrammes}
                     onRemoveProgramme={(id) => {
-                        setCompareIds((prev) => {
-                            const next = prev.filter((x) => x !== id);
+                        setComparedItems((prev) => {
+                            const next = prev.filter((item) => item.id !== id);
                             if (next.length === 0) setCompareModalOpen(false);
                             return next;
                         });
                     }}
                     onClearAll={() => {
-                        setCompareIds([]);
+                        setComparedItems([]);
                         setCompareModalOpen(false);
                     }}
                     effectiveMeritScore={effectiveMeritScore}
@@ -1649,7 +1622,7 @@ export default function Index({
                     effectiveMeritScore={effectiveMeritScore}
                 />
 
-                {/* 6. DE-DUPLICATED GLOSSY PROGRAMME DOSSIER MODAL */}
+                {/* 6. DE-DUPLICATED GLOSSY PROGRAMME DOSSIER MODAL (On-Demand Entry Requirement) */}
                 <ModalPortal
                     open={Boolean(liveSelectedProgramme)}
                     onClose={() => setSelectedProgramme(null)}
@@ -1671,7 +1644,6 @@ export default function Index({
                             />
 
                             <div className="p-6 md:p-7 overflow-y-auto space-y-5">
-                                {/* Dossier Header with University Crest */}
                                 <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-100">
                                     <div className="flex items-start gap-3.5 min-w-0">
                                         <div className="w-14 h-14 rounded-2xl bg-white border border-slate-200 p-1.5 flex items-center justify-center shrink-0 shadow-sm">
@@ -1730,7 +1702,6 @@ export default function Index({
                                     </button>
                                 </div>
 
-                                {/* Single Unified Merit & Admission Telemetry Card */}
                                 <div className="glossy-merit-well rounded-2xl p-4 space-y-3 border border-slate-200/70">
                                     <div className="flex flex-wrap items-center justify-between gap-3">
                                         <div>
@@ -1780,7 +1751,6 @@ export default function Index({
                                     )}
                                 </div>
 
-                                {/* Holland RIASEC Profile */}
                                 <div className="space-y-2">
                                     <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
                                         <Compass className="w-3.5 h-3.5 text-indigo-600" />
@@ -1793,24 +1763,30 @@ export default function Index({
                                     />
                                 </div>
 
-                                {/* Sanitized Entry Requirements */}
                                 <div className="space-y-1.5">
                                     <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
                                         Syarat Kelayakan Minimum SPM
                                     </h4>
-                                    <div className="p-4 bg-slate-50/90 rounded-2xl border border-slate-200/80 text-xs text-slate-700 leading-relaxed font-medium">
-                                        {cleanRequirementText(liveSelectedProgramme.entry_requirement)}
-                                    </div>
+                                    {loadingReqIds[liveSelectedProgramme.id] ? (
+                                        <div className="p-4 bg-slate-50/90 rounded-2xl border border-slate-200/80 space-y-2">
+                                            <div className="h-3 w-5/6 rounded animate-shimmer" />
+                                            <div className="h-3 w-2/3 rounded animate-shimmer" />
+                                        </div>
+                                    ) : (
+                                        <div className="p-4 bg-slate-50/90 rounded-2xl border border-slate-200/80 text-xs text-slate-700 leading-relaxed font-medium">
+                                            {cleanRequirementText(liveSelectedProgramme.entry_requirement)}
+                                        </div>
+                                    )}
                                 </div>
 
-                                {/* Footer Actions: Bookmark + Compare + Filter by Institution */}
                                 <div className="pt-2 flex flex-wrap items-center justify-between gap-2">
                                     <button
                                         type="button"
                                         onClick={() => {
                                             const inst = liveSelectedProgramme.institution;
                                             setSelectedProgramme(null);
-                                            handleFilterChange(setSelectedInst, inst);
+                                            setSelectedInst(inst);
+                                            visitDirectory({ inst, page: 1 });
                                         }}
                                         className="text-xs font-extrabold text-indigo-600 hover:text-indigo-800 cursor-pointer"
                                     >
@@ -1820,16 +1796,16 @@ export default function Index({
                                     <div className="flex items-center gap-2">
                                         <button
                                             type="button"
-                                            onClick={() => handleToggleCompare(liveSelectedProgramme.id)}
+                                            onClick={() => handleToggleCompare(liveSelectedProgramme)}
                                             className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
-                                                compareIds.includes(liveSelectedProgramme.id)
+                                                compareIdSet.has(liveSelectedProgramme.id)
                                                     ? 'bg-indigo-600 text-white border-indigo-600'
                                                     : 'bg-slate-100 hover:bg-indigo-50 text-slate-700 border-slate-200'
                                             }`}
                                         >
                                             <Scale className="w-3.5 h-3.5" />
                                             <span>
-                                                {compareIds.includes(liveSelectedProgramme.id)
+                                                {compareIdSet.has(liveSelectedProgramme.id)
                                                     ? 'Dalam Perbandingan'
                                                     : 'Bandingkan'}
                                             </span>

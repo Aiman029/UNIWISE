@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Programme;
 use App\Models\RecommendationRule;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -63,6 +64,8 @@ class RecommendationRuleController extends Controller
         ]);
 
         RecommendationRule::create($validated);
+        Cache::forget('directory_catalog_v1');
+        Cache::forget('admin_dashboard_analytics_v1');
 
         return redirect()->back()->with('success', 'PERATURAN BAHARU BERJAYA DITAMBAH');
     }
@@ -79,6 +82,8 @@ class RecommendationRuleController extends Controller
         ]);
 
         $rule->update($validated);
+        Cache::forget('directory_catalog_v1');
+        Cache::forget('admin_dashboard_analytics_v1');
 
         return redirect()->back()->with('success', 'PERATURAN BERJAYA DIKEMASKINI');
     }
@@ -89,6 +94,8 @@ class RecommendationRuleController extends Controller
     public function destroy(RecommendationRule $rule)
     {
         $rule->delete();
+        Cache::forget('directory_catalog_v1');
+        Cache::forget('admin_dashboard_analytics_v1');
 
         return redirect()->back()->with('success', 'PERATURAN BERJAYA DIPADAM');
     }
