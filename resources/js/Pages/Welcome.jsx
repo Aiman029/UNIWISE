@@ -463,6 +463,7 @@ export default function Welcome() {
             activePage="home"
             glideNav={true}
             navRef={navRef}
+            onScrollToTop={scrollToRevealedHero}
             footerTag="SISTEM BIMBINGAN HALATUJU SPM · UNIWISE"
         >
             <Head title="UniWise — Bimbingan Halatuju Lepasan SPM" />

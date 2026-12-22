@@ -22,8 +22,8 @@ const FAQ_ITEMS = [
 ];
 
 const NAV_ITEMS = [
-    { id: 'home', label: 'Home', href: '/' },
-    { id: 'about', label: 'About Me', href: '/about' },
+    { id: 'home', label: 'Utama', href: '/' },
+    { id: 'about', label: 'Tentang Kami', href: '/about' },
     { id: 'riasec', label: 'Kenali RIASEC', href: '/kenali-riasec' },
 ];
 
@@ -31,6 +31,7 @@ export default function LandingLayout({
     activePage = 'home',
     glideNav = false,
     navRef = null,
+    onScrollToTop = null,
     footerTag = 'BIMBINGAN HALATUJU SPM · UNIWISE',
     children,
 }) {
@@ -182,45 +183,17 @@ export default function LandingLayout({
                 <div className="uw-container">
                     <div className="uw-footer-grid">
                         <div className="uw-footer-brand">
-                            <Link
-                                href="/"
-                                onClick={handleBrandClick}
-                                className="uw-brand-pill"
-                                aria-label="UniWise Utama"
-                            >
-                                <img
-                                    src="/images/uniwise-logo.png"
-                                    alt="UNIWISE — Choose Wise. Shape Your Future."
-                                    className="uw-brand-logo-img"
-                                />
-                            </Link>
-                            <p>
-                                Bimbingan hala tuju lepasan SPM — padankan keputusan sebenar dengan minat kerjaya anda.
-                            </p>
+                            <div className="uw-footer-wordmark uw-footer-brand-wordmark">UNIWISE.</div>
                         </div>
 
                         <div className="uw-footer-col">
                             <h5>Halaman</h5>
                             <Link href="/" onClick={handleBrandClick}>
-                                Home
+                                Utama
                             </Link>
-                            <Link href="/about">About Me</Link>
+                            <Link href="/about">Tentang Kami</Link>
                             <Link href="/kenali-riasec">Kenali RIASEC</Link>
                             <Link href="/directory">Direktori Kursus</Link>
-                        </div>
-
-                        <div className="uw-footer-col">
-                            <h5>Landing</h5>
-                            <a href={sectionHref('#pendekatan')}>Pendekatan UniWise</a>
-                            <a href={sectionHref('#laluan')}>Terokai Laluan</a>
-                            <a href={sectionHref('#hala-tuju')}>Hala Tuju</a>
-                            <button
-                                type="button"
-                                className="uw-footer-link-btn"
-                                onClick={() => setFaqOpen(true)}
-                            >
-                                Soalan Lazim
-                            </button>
                         </div>
 
                         <div className="uw-footer-col">
@@ -236,8 +209,6 @@ export default function LandingLayout({
                             {footerTag}
                         </span>
                     </div>
-
-                    <div className="uw-footer-wordmark">UNIWISE.</div>
                 </div>
             </footer>
 
@@ -289,7 +260,11 @@ export default function LandingLayout({
                 <button
                     type="button"
                     className={`uw-float-btn uw-to-top ${showToTop ? 'show' : ''}`}
-                    onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                    onClick={() =>
+                        onScrollToTop
+                            ? onScrollToTop()
+                            : window.scrollTo({ top: 0, behavior: 'smooth' })
+                    }
                     aria-label="Kembali ke atas"
                     title="Kembali ke atas"
                 >

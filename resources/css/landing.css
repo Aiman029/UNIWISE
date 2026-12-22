@@ -1474,7 +1474,7 @@
     inset: 0;
     background:
         radial-gradient(circle at 12% 18%, rgba(124, 58, 237, 0.45), transparent 45%),
-        radial-gradient(circle at 92% 88%, rgba(245, 158, 11, 0.22), transparent 40%);
+        radial-gradient(circle at 88% 82%, rgba(124, 58, 237, 0.28), transparent 48%);
     pointer-events: none;
 }
 
@@ -2053,8 +2053,8 @@
 
 .uw-footer-grid {
     display: grid;
-    grid-template-columns: 1.5fr 1fr 1fr 1fr;
-    gap: 32px;
+    grid-template-columns: 1fr auto auto;
+    gap: 56px;
     padding-bottom: 36px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 }
@@ -2115,6 +2115,27 @@
     -webkit-text-stroke: 1.5px rgba(196, 181, 253, 0.35);
     margin-top: 32px;
     user-select: none;
+}
+
+.uw-footer-brand {
+    align-self: end;
+    padding-top: 24px;
+}
+
+@media (max-width: 768px) {
+    .uw-footer-grid {
+        grid-template-columns: 1fr;
+        gap: 28px;
+    }
+
+    .uw-footer-brand {
+        padding-top: 0;
+    }
+}
+
+.uw-footer-brand-wordmark {
+    font-size: clamp(72px, 10.5vw, 148px);
+    margin-top: 0;
 }
 
 /* ---------------- Floating FAQ Drawer + Go To Top ---------------- */
