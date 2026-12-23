@@ -1,6 +1,8 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import UserLayout from '@/Layouts/UserLayout';
+import LandingLayout from '@/Components/LandingLayout';
+import '../../../css/directory-editorial.css';
 import RiasecBadges from '@/Components/RiasecBadges';
 import ModalPortal from '@/Components/ModalPortal';
 import ProgrammeCompareModal from '@/Components/ProgrammeCompareModal';
@@ -113,6 +115,7 @@ export default function Index({
 }) {
     const { auth } = usePage().props;
     const userId = auth?.user?.id;
+    const isGuest = !auth?.user;
 
     const searchInputRef = useRef(null);
     const debounceRef = useRef(null);
@@ -433,260 +436,156 @@ export default function Index({
     const totalPages = pagination.last_page || 1;
     const totalFiltered = pagination.total ?? paginatedProgrammes.length;
 
-    return (
-        <UserLayout activePage="directory">
-            <Head title="Direktori Program IPTA & TVET - UniWise" />
-
-            {/* Subtle Floating Action Toast */}
-            {toastMessage && (
-                <div className="fixed top-20 right-4 sm:right-8 z-50 px-4 py-2.5 rounded-2xl bg-[#18133d] text-white text-xs font-extrabold shadow-xl border border-indigo-400/30 flex items-center gap-2 animate-fade-in">
-                    <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
-                    <span>{toastMessage}</span>
+    const renderSimulatorBar = () =>
+        simulatorOpen && (
+            <div className="relative z-10 mt-6 pt-5 border-t border-white/15 flex flex-col lg:flex-row lg:items-center justify-between gap-4 animate-fade-in">
+                <div className="space-y-1">
+                    <div className="flex items-center gap-2 text-xs font-extrabold text-amber-300">
+                        <SlidersHorizontal className="w-3.5 h-3.5" />
+                        <span>Simulator Merit SPM Langsung ("What-If")</span>
+                    </div>
+                    <p className="text-xs text-sky-100/80">
+                        Gerakkan pelaras untuk melihat berapa kursus bertukar kepada{' '}
+                        <strong className="text-emerald-300">
+                            Peluang Tinggi ({facetCounts.tinggi})
+                        </strong>{' '}
+                        secara masa nyata.
+                    </p>
                 </div>
-            )}
 
-            <div className="space-y-5 max-w-7xl mx-auto pb-16">
-                {/* 1. EDITORIAL SPLIT MASTHEAD + DYNAMIC INSTITUTION SPOTLIGHT */}
-                <section className="glossy-dark-stage rounded-[28px] p-6 md:p-8 text-white overflow-hidden">
-                    <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-                        <div className="space-y-3 max-w-2xl">
-                            <div className="flex flex-wrap items-center gap-2">
-                                <span className="px-2.5 py-1 rounded-md text-[10px] font-mono font-extrabold uppercase tracking-[0.18em] bg-white/10 text-amber-300 border border-white/15">
-                                    Katalog UPU &bull; Lepasan SPM
-                                </span>
-                                {activeUniversity && (
-                                    <span className="px-2.5 py-1 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-sky-400/20 text-sky-200 border border-sky-300/30">
-                                        {activeUniversity.type}
-                                    </span>
-                                )}
-                            </div>
+                <div className="flex flex-wrap items-center gap-3 flex-1 max-w-xl">
+                    <input
+                        type="range"
+                        min="35"
+                        max="100"
+                        step="0.5"
+                        aria-label="Nilai merit simulasi"
+                        value={effectiveMeritScore ?? 75}
+                        onChange={(e) => {
+                            const val = Number(e.target.value);
+                            setSimulatedMerit(val);
+                            const nextSort =
+                                selectedSort === 'merit_desc' ? 'chance_desc' : selectedSort;
+                            if (nextSort !== selectedSort) setSelectedSort(nextSort);
+                            scheduleVisit({ sim_merit: val, sort: nextSort, page: 1 }, 240);
+                        }}
+                        className="flex-1 min-w-[140px] accent-amber-400 cursor-pointer h-2 rounded-lg bg-white/20"
+                    />
+                    <span className="px-3 py-1 rounded-xl bg-amber-400 text-slate-950 font-mono font-black text-xs tabular-nums min-w-[68px] text-center">
+                        {Number(effectiveMeritScore ?? 75).toFixed(1)}%
+                    </span>
 
-                            <h1 className="text-2xl sm:text-3xl md:text-[34px] font-black tracking-tight text-white leading-[1.15]">
-                                {activeUniversity
-                                    ? activeUniversity.name
-                                    : 'Direktori Program IPTA & TVET Awam'}
-                            </h1>
-
-                            <div className="flex flex-wrap items-center gap-2 pt-1">
-                                {effectiveMeritScore ? (
-                                    <button
-                                        type="button"
-                                        onClick={() => setSimulatorOpen((v) => !v)}
-                                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer ${
-                                            isSimulating
-                                                ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-md shadow-amber-400/25'
-                                                : 'bg-emerald-400/15 hover:bg-emerald-400/25 text-emerald-200 border-emerald-400/30'
-                                        }`}
-                                        title="Klik untuk buka Simulator Merit What-If"
-                                    >
-                                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                                        <span>
-                                            {isSimulating ? 'Merit Simulasi' : 'Merit SPM'}:{' '}
-                                            <strong>{effectiveMeritScore}%</strong>
-                                        </span>
-                                        <SlidersHorizontal className="w-3 h-3 ml-0.5 opacity-80" />
-                                    </button>
-                                ) : (
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setSimulatorOpen(true);
-                                            setSimulatedMerit(75);
-                                            visitDirectory({ sim_merit: 75, sort: 'chance_desc', page: 1 });
-                                        }}
-                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/18 text-sky-100 border border-white/15 text-xs font-bold transition cursor-pointer"
-                                    >
-                                        <SlidersHorizontal className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                                        <span>Uji Simulator Merit</span>
-                                    </button>
-                                )}
-
-                                {hollandCodeString ? (
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            const next = selectedRiasec === 'my_top' ? 'all' : 'my_top';
-                                            setSelectedRiasec(next);
-                                            visitDirectory({ riasec: next, page: 1 });
-                                        }}
-                                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer ${
-                                            selectedRiasec === 'my_top'
-                                                ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-md shadow-amber-400/25'
-                                                : 'bg-violet-400/15 hover:bg-violet-400/25 text-violet-100 border-violet-300/30'
-                                        }`}
-                                    >
-                                        <Compass className="w-3.5 h-3.5 shrink-0" />
-                                        <span>
-                                            Kod Holland: <strong>{hollandCodeString}</strong>
-                                        </span>
-                                    </button>
-                                ) : (
-                                    <Link
-                                        href="/riasec"
-                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/18 text-purple-100 border border-white/15 text-xs font-bold transition"
-                                    >
-                                        <Compass className="w-3.5 h-3.5 text-purple-300 shrink-0" />
-                                        <span>Ambil Ujian IMKS</span>
-                                        <ArrowUpRight className="w-3.5 h-3.5 opacity-75" />
-                                    </Link>
-                                )}
-
-                                <button
-                                    type="button"
-                                    onClick={() => setShortlistDrawerOpen(true)}
-                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400/20 hover:bg-amber-400 hover:text-slate-950 text-amber-200 border border-amber-300/35 text-xs font-extrabold transition cursor-pointer"
-                                >
-                                    <BookmarkCheck className="w-3.5 h-3.5 shrink-0" />
-                                    <span>
-                                        Pilihan UPU ({shortlist.length}/{maxChoices})
-                                    </span>
-                                </button>
-                            </div>
-                        </div>
-
-                        {activeUniversity ? (
-                            <div className="flex items-center gap-4 bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-4 lg:min-w-[330px] shadow-inner">
-                                <div className="w-16 h-16 rounded-2xl bg-white p-2 flex items-center justify-center shrink-0 shadow-lg">
-                                    {activeUniversity.logo ? (
-                                        <img
-                                            src={activeUniversity.logo}
-                                            alt={activeUniversity.name}
-                                            className="max-w-full max-h-full object-contain"
-                                        />
-                                    ) : (
-                                        <School className="w-7 h-7 text-slate-700" />
-                                    )}
-                                </div>
-                                <div className="min-w-0 flex-1 space-y-1">
-                                    <div className="flex items-center justify-between gap-2">
-                                        <span className="text-sm font-black tracking-wide text-amber-300 font-mono">
-                                            {activeUniversity.code}
-                                        </span>
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setSelectedInst('all');
-                                                visitDirectory({ inst: 'all', page: 1 });
-                                            }}
-                                            className="inline-flex items-center gap-1 text-[11px] font-bold text-sky-200 hover:text-white bg-white/10 hover:bg-white/20 px-2 py-0.5 rounded-lg transition cursor-pointer"
-                                        >
-                                            <X className="w-3 h-3" /> Semua
-                                        </button>
-                                    </div>
-                                    <div className="text-xs text-slate-200 font-semibold">
-                                        <strong className="text-white text-sm">{totalFiltered}</strong> program
-                                        sepadan
-                                        {meritRange && (
-                                            <span className="text-sky-200/90">
-                                                {' '}
-                                                &bull; Merit {meritRange.min}%–{meritRange.max}%
-                                            </span>
-                                        )}
-                                    </div>
-                                </div>
-                            </div>
-                        ) : (
-                            <div className="flex items-center gap-5 bg-white/8 backdrop-blur-md border border-white/15 rounded-2xl px-5 py-3.5 shrink-0">
-                                <div>
-                                    <span className="block text-[10px] font-bold uppercase tracking-widest text-sky-200/80">
-                                        Paparan Aktif
-                                    </span>
-                                    <div className="flex items-baseline gap-1.5">
-                                        <span className="text-2xl font-black text-white tabular-nums">
-                                            {totalFiltered}
-                                        </span>
-                                        <span className="text-xs text-sky-200/80 font-semibold">
-                                            / {totalCatalogCount} kursus
-                                        </span>
-                                    </div>
-                                </div>
-                                <div className="h-9 w-px bg-white/15" />
-                                <div>
-                                    <span className="block text-[10px] font-bold uppercase tracking-widest text-sky-200/80">
-                                        {effectiveMeritScore ? 'Peluang Tinggi' : 'Julat Merit UPU'}
-                                    </span>
-                                    {effectiveMeritScore ? (
-                                        <span className="text-lg font-black text-emerald-300 tabular-nums">
-                                            {facetCounts.tinggi} kursus
-                                        </span>
-                                    ) : (
-                                        <span className="text-sm font-black text-amber-300 tabular-nums">
-                                            {meritRange ? `${meritRange.min}% – ${meritRange.max}%` : 'Syarat Terbuka'}
-                                        </span>
-                                    )}
-                                </div>
-                            </div>
+                    <div className="flex items-center gap-1">
+                        {[60, 75, 85, 93].map((preset) => (
+                            <button
+                                key={preset}
+                                type="button"
+                                onClick={() => {
+                                    setSimulatedMerit(preset);
+                                    visitDirectory({ sim_merit: preset, page: 1 });
+                                }}
+                                className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-extrabold text-white transition cursor-pointer"
+                            >
+                                {preset}%
+                            </button>
+                        ))}
+                        {isSimulating && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setSimulatedMerit(null);
+                                    visitDirectory({ sim_merit: null, page: 1 });
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-rose-500/30 hover:bg-rose-500/50 text-[10px] font-extrabold text-rose-100 border border-rose-300/30 transition cursor-pointer"
+                            >
+                                {userMeritScore ? `Asal (${userMeritScore}%)` : 'Tutup'}
+                            </button>
                         )}
                     </div>
+                </div>
+            </div>
+        );
 
-                    {/* Interactive Collapsible "What-If" Merit Simulator Bar */}
-                    {simulatorOpen && (
-                        <div className="relative z-10 mt-5 pt-4 border-t border-white/15 flex flex-col md:flex-row md:items-center justify-between gap-4 animate-fade-in">
-                            <div className="space-y-1">
-                                <div className="flex items-center gap-2 text-xs font-extrabold text-amber-300">
-                                    <SlidersHorizontal className="w-3.5 h-3.5" />
-                                    <span>Simulator Merit SPM Langsung ("What-If")</span>
-                                </div>
-                                <p className="text-[11px] text-sky-100/80">
-                                    Gerakkan pelaras untuk melihat berapa kursus bertukar kepada{' '}
-                                    <strong className="text-emerald-300">Peluang Tinggi ({facetCounts.tinggi})</strong>{' '}
-                                    secara masa nyata.
-                                </p>
-                            </div>
+    const renderActionPills = () => (
+        <div className="flex flex-wrap items-center gap-2.5 pt-1">
+            {effectiveMeritScore ? (
+                <button
+                    type="button"
+                    onClick={() => setSimulatorOpen((v) => !v)}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-xs font-bold transition cursor-pointer ${
+                        isSimulating
+                            ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-lg shadow-amber-400/25'
+                            : 'bg-emerald-400/15 hover:bg-emerald-400/25 text-emerald-200 border-emerald-400/30'
+                    }`}
+                    title="Klik untuk buka Simulator Merit What-If"
+                >
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                        {isSimulating ? 'Merit Simulasi' : 'Merit SPM'}:{' '}
+                        <strong>{effectiveMeritScore}%</strong>
+                    </span>
+                    <SlidersHorizontal className="w-3 h-3 ml-0.5 opacity-80" />
+                </button>
+            ) : (
+                <button
+                    type="button"
+                    onClick={() => {
+                        setSimulatorOpen(true);
+                        setSimulatedMerit(75);
+                        visitDirectory({ sim_merit: 75, sort: 'chance_desc', page: 1 });
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/18 text-white border border-white/20 text-xs font-bold transition cursor-pointer"
+                >
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                    <span>Uji Simulator Merit</span>
+                </button>
+            )}
 
-                            <div className="flex flex-wrap items-center gap-3 flex-1 max-w-xl">
-                                <input
-                                    type="range"
-                                    min="35"
-                                    max="100"
-                                    step="0.5"
-                                    value={effectiveMeritScore ?? 75}
-                                    onChange={(e) => {
-                                        const val = Number(e.target.value);
-                                        setSimulatedMerit(val);
-                                        const nextSort =
-                                            selectedSort === 'merit_desc' ? 'chance_desc' : selectedSort;
-                                        if (nextSort !== selectedSort) setSelectedSort(nextSort);
-                                        scheduleVisit({ sim_merit: val, sort: nextSort, page: 1 }, 240);
-                                    }}
-                                    className="flex-1 accent-amber-400 cursor-pointer h-2 rounded-lg bg-white/20"
-                                />
-                                <span className="px-3 py-1 rounded-xl bg-amber-400 text-slate-950 font-mono font-black text-xs tabular-nums min-w-[68px] text-center">
-                                    {Number(effectiveMeritScore ?? 75).toFixed(1)}%
-                                </span>
+            {hollandCodeString ? (
+                <button
+                    type="button"
+                    onClick={() => {
+                        const next = selectedRiasec === 'my_top' ? 'all' : 'my_top';
+                        setSelectedRiasec(next);
+                        visitDirectory({ riasec: next, page: 1 });
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-xs font-bold transition cursor-pointer ${
+                        selectedRiasec === 'my_top'
+                            ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-lg shadow-amber-400/25'
+                            : 'bg-violet-400/15 hover:bg-violet-400/25 text-violet-100 border-violet-300/30'
+                    }`}
+                >
+                    <Compass className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                        Kod Holland: <strong>{hollandCodeString}</strong>
+                    </span>
+                </button>
+            ) : (
+                <Link
+                    href={isGuest ? '/kenali-riasec' : '/riasec'}
+                    className="dir-action-link inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/18 !text-purple-100 border border-white/20 text-xs font-bold transition"
+                >
+                    <Compass className="w-3.5 h-3.5 text-purple-300 shrink-0" />
+                    <span>{isGuest ? 'Kenali RIASEC' : 'Ambil Ujian IMKS'}</span>
+                    <ArrowUpRight className="w-3.5 h-3.5 opacity-75" />
+                </Link>
+            )}
 
-                                <div className="flex items-center gap-1">
-                                    {[60, 75, 85, 93].map((preset) => (
-                                        <button
-                                            key={preset}
-                                            type="button"
-                                            onClick={() => {
-                                                setSimulatedMerit(preset);
-                                                visitDirectory({ sim_merit: preset, page: 1 });
-                                            }}
-                                            className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-extrabold text-white transition cursor-pointer"
-                                        >
-                                            {preset}%
-                                        </button>
-                                    ))}
-                                    {isSimulating && (
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setSimulatedMerit(null);
-                                                visitDirectory({ sim_merit: null, page: 1 });
-                                            }}
-                                            className="px-2.5 py-1 rounded-lg bg-rose-500/30 hover:bg-rose-500/50 text-[10px] font-extrabold text-rose-100 border border-rose-300/30 transition cursor-pointer"
-                                        >
-                                            {userMeritScore ? `Asal (${userMeritScore}%)` : 'Tutup'}
-                                        </button>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-                    )}
-                </section>
+            <button
+                type="button"
+                onClick={() => setShortlistDrawerOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-amber-400/20 hover:bg-amber-400 hover:text-slate-950 text-amber-200 border border-amber-300/40 text-xs font-extrabold transition cursor-pointer"
+            >
+                <BookmarkCheck className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                    Pilihan UPU ({shortlist.length}/{maxChoices})
+                </span>
+            </button>
+        </div>
+    );
 
+    const directoryCatalogSections = (
+        <>
                 {/* 2. UNIFIED GLOSSY INSTITUTION CREST DOCK */}
                 {universities.length > 0 && (
                     <section className="glossy-console rounded-[26px] p-4 sm:p-5 space-y-3">
@@ -728,7 +627,7 @@ export default function Index({
                             className={
                                 expandAllInstitutions
                                     ? 'grid grid-cols-3 sm:grid-cols-5 md:grid-cols-7 lg:grid-cols-11 gap-2.5'
-                                    : 'flex items-center gap-2.5 overflow-x-auto pb-1.5'
+                                    : 'dir-scroll-strip flex items-center gap-2.5 overflow-x-auto pb-2'
                             }
                         >
                             {universities.map((uni) => {
@@ -783,7 +682,7 @@ export default function Index({
                                         </div>
 
                                         <span
-                                            className={`text-[10px] font-extrabold tracking-tight truncate w-full text-center ${
+                                            className={`text-[9.5px] font-extrabold tracking-tight leading-tight w-full text-center ${
                                                 isActive ? 'text-amber-300' : 'text-slate-700'
                                             }`}
                                         >
@@ -842,7 +741,7 @@ export default function Index({
                                         setSelectedSort(val);
                                         visitDirectory({ sort: val, page: 1 });
                                     }}
-                                    className="w-full md:w-52 pl-8 pr-3 py-2.5 rounded-2xl border border-slate-200/90 bg-white/90 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 cursor-pointer"
+                                    className="w-full md:w-60 pl-8 pr-7 py-2.5 rounded-2xl border border-slate-200/90 bg-white/90 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 cursor-pointer whitespace-nowrap"
                                 >
                                     {userTopTraitNames.length > 0 && (
                                         <option value="riasec_desc">Padanan RIASEC Terbaik</option>
@@ -1122,8 +1021,6 @@ export default function Index({
                                             isCompared ? 'ring-2 ring-indigo-500' : ''
                                         }`}
                                     >
-                                        <div className={`h-1.5 w-full bg-gradient-to-r ${theme.bar}`} />
-
                                         <div className="relative z-10 p-5 flex-1 flex flex-col justify-between gap-4">
                                             <div className="space-y-3">
                                                 <div className="flex items-start justify-between gap-2">
@@ -1838,6 +1735,311 @@ export default function Index({
                         </div>
                     )}
                 </ModalPortal>
+        </>
+    );
+
+    const floatingToast = toastMessage && (
+        <div className="fixed top-20 right-4 sm:right-8 z-50 px-4 py-2.5 rounded-2xl bg-[#18133d] text-white text-xs font-extrabold shadow-xl border border-indigo-400/30 flex items-center gap-2 animate-fade-in">
+            <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
+            <span>{toastMessage}</span>
+        </div>
+    );
+
+    // Public Guest View — Seamless Editorial LandingLayout with Top Nav
+    if (isGuest) {
+        return (
+            <LandingLayout
+                activePage="directory"
+                glideNav={false}
+                footerTag="DIREKTORI KURSUS · UPU · UNIWISE"
+            >
+                <Head title="Direktori Kursus IPTA & TVET — UniWise" />
+                {floatingToast}
+
+                <main className="dir-page">
+                    {/* 1. Full-bleed Editorial Hero */}
+                    <header className="dir-hero">
+                        <div className="dir-hero-grid" aria-hidden="true" />
+                        <div className="dir-container relative z-10">
+                            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+                                <div className="space-y-4 max-w-2xl">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <span className="px-3 py-1 rounded-full text-[10.5px] font-mono font-bold uppercase tracking-[0.18em] bg-white/10 text-amber-300 border border-white/15">
+                                            Katalog UPU &bull; Lepasan SPM
+                                        </span>
+                                        {activeUniversity && (
+                                            <span className="px-3 py-1 rounded-full text-[10.5px] font-bold uppercase tracking-wider bg-sky-400/20 text-sky-200 border border-sky-300/30">
+                                                {activeUniversity.type}
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    <h1 className="dir-hero-title">
+                                        {activeUniversity ? (
+                                            activeUniversity.name
+                                        ) : (
+                                            <>
+                                                Direktori <span className="dir-hero-accent">Kursus</span>
+                                                <br />
+                                                IPTA &amp; TVET.
+                                            </>
+                                        )}
+                                    </h1>
+
+                                    <p className="dir-hero-sub">
+                                        {activeUniversity
+                                            ? `Meneroka ${totalFiltered} program pengajian di ${activeUniversity.name}. Tapis mengikut tahap pengajian, kod RIASEC Holland, atau simulasi merit SPM anda.`
+                                            : 'Terokai program Diploma, Asasi dan Sijil daripada IPTA serta institusi TVET awam Malaysia. Bandingkan kursus, semak merit dan susun Pilihan UPU anda secara percuma.'}
+                                    </p>
+
+                                    {renderActionPills()}
+                                </div>
+
+                                {/* Right Spotlight: Active University or Live Stat Tiles */}
+                                {activeUniversity ? (
+                                    <div className="flex items-center gap-4 bg-white/10 backdrop-blur-md border border-white/20 rounded-3xl p-5 lg:min-w-[340px] shadow-2xl">
+                                        <div className="w-16 h-16 rounded-2xl bg-white p-2 flex items-center justify-center shrink-0 shadow-lg">
+                                            {activeUniversity.logo ? (
+                                                <img
+                                                    src={activeUniversity.logo}
+                                                    alt={activeUniversity.name}
+                                                    className="max-w-full max-h-full object-contain"
+                                                />
+                                            ) : (
+                                                <School className="w-7 h-7 text-slate-700" />
+                                            )}
+                                        </div>
+                                        <div className="min-w-0 flex-1 space-y-1.5">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span className="text-sm font-black tracking-wide text-amber-300 font-mono">
+                                                    {activeUniversity.code}
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setSelectedInst('all');
+                                                        visitDirectory({ inst: 'all', page: 1 });
+                                                    }}
+                                                    className="inline-flex items-center gap-1 text-[11px] font-bold text-sky-200 hover:text-white bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-full transition cursor-pointer"
+                                                >
+                                                    <X className="w-3 h-3" /> Semua
+                                                </button>
+                                            </div>
+                                            <div className="text-xs text-slate-200 font-semibold">
+                                                <strong className="text-white text-base tabular-nums">
+                                                    {totalFiltered}
+                                                </strong>{' '}
+                                                program sepadan
+                                            </div>
+                                            {meritRange && (
+                                                <div className="text-[11px] text-amber-200/90 font-mono">
+                                                    Merit {meritRange.min}% – {meritRange.max}%
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <div className="dir-hero-stats lg:min-w-[340px] shrink-0">
+                                        <div className="dir-stat-tile">
+                                            <span className="dir-stat-label">Jumlah Kursus</span>
+                                            <span className="dir-stat-value text-white tabular-nums">
+                                                {totalCatalogCount}
+                                            </span>
+                                        </div>
+                                        <div className="dir-stat-tile">
+                                            <span className="dir-stat-label">Institusi Awam</span>
+                                            <span className="dir-stat-value text-amber-300 tabular-nums">
+                                                {universities.length}
+                                            </span>
+                                        </div>
+                                        <div className="dir-stat-tile">
+                                            <span className="dir-stat-label">Paparan Aktif</span>
+                                            <span className="dir-stat-value text-violet-200 tabular-nums">
+                                                {totalFiltered}
+                                            </span>
+                                        </div>
+                                        <div className="dir-stat-tile">
+                                            <span className="dir-stat-label">
+                                                {effectiveMeritScore ? 'Peluang Tinggi' : 'Julat Merit'}
+                                            </span>
+                                            <span
+                                                className={`dir-stat-value tabular-nums ${
+                                                    effectiveMeritScore
+                                                        ? 'text-emerald-300'
+                                                        : 'text-sky-200 !text-lg'
+                                                }`}
+                                            >
+                                                {effectiveMeritScore
+                                                    ? `${facetCounts.tinggi} kursus`
+                                                    : meritRange
+                                                    ? `${meritRange.min}%–${meritRange.max}%`
+                                                    : 'Terbuka'}
+                                            </span>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
+                            {renderSimulatorBar()}
+                        </div>
+                    </header>
+
+                    {/* 2. Overlapping Filter & Catalogue Deck */}
+                    <div className="dir-container dir-body-overlap space-y-5">
+                        {directoryCatalogSections}
+
+                        {/* Editorial Bottom CTA for Guests */}
+                        <section className="dir-cta-band p-7 sm:p-10 text-white mt-8">
+                            <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                                <div className="space-y-2.5 max-w-xl">
+                                    <span className="inline-block font-mono text-[10.5px] font-bold uppercase tracking-[0.18em] text-amber-300">
+                                        Padanan Peribadi Percuma
+                                    </span>
+                                    <h2
+                                        className="text-2xl sm:text-3xl font-black tracking-tight text-white leading-tight"
+                                        style={{ fontFamily: 'var(--dir-font-display)' }}
+                                    >
+                                        Mahu tahu kursus mana paling layak dengan keputusan SPM anda?
+                                    </h2>
+                                    <p className="text-sm text-indigo-100/80 leading-relaxed">
+                                        Daftar akaun percuma untuk simpan gred SPM, lengkapkan ujian minat
+                                        kerjaya IMKS 2013 (RIASEC), dan susun padanan kursus UPU secara automatik.
+                                    </p>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-3 shrink-0">
+                                    <Link
+                                        href="/register"
+                                        className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-amber-400 hover:bg-amber-300 !text-slate-950 text-sm font-extrabold shadow-lg shadow-amber-400/20 transition"
+                                    >
+                                        <span>Daftar Akaun Percuma</span>
+                                        <ArrowUpRight className="w-4 h-4" />
+                                    </Link>
+                                    <Link
+                                        href="/kenali-riasec"
+                                        className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-white/10 hover:bg-white/18 !text-white border border-white/25 text-sm font-bold transition"
+                                    >
+                                        <span>Kenali RIASEC</span>
+                                    </Link>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                </main>
+            </LandingLayout>
+        );
+    }
+
+    // Authenticated Student View — Keep Sidebar Dashboard Layout
+    return (
+        <UserLayout activePage="directory">
+            <Head title="Direktori Kursus IPTA & TVET - UniWise" />
+            {floatingToast}
+
+            <div className="space-y-5 max-w-7xl mx-auto pb-16">
+                {/* 1. EDITORIAL SPLIT MASTHEAD + DYNAMIC INSTITUTION SPOTLIGHT */}
+                <section className="glossy-dark-stage rounded-[28px] p-6 md:p-8 text-white overflow-hidden">
+                    <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                        <div className="space-y-3 max-w-2xl">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <span className="px-2.5 py-1 rounded-md text-[10px] font-mono font-extrabold uppercase tracking-[0.18em] bg-white/10 text-amber-300 border border-white/15">
+                                    Katalog UPU &bull; Lepasan SPM
+                                </span>
+                                {activeUniversity && (
+                                    <span className="px-2.5 py-1 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-sky-400/20 text-sky-200 border border-sky-300/30">
+                                        {activeUniversity.type}
+                                    </span>
+                                )}
+                            </div>
+
+                            <h1 className="text-2xl sm:text-3xl md:text-[34px] font-black tracking-tight text-white leading-[1.15]">
+                                {activeUniversity
+                                    ? activeUniversity.name
+                                    : 'Direktori Kursus IPTA & TVET Awam'}
+                            </h1>
+
+                            {renderActionPills()}
+                        </div>
+
+                        {activeUniversity ? (
+                            <div className="flex items-center gap-4 bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-4 lg:min-w-[330px] shadow-inner">
+                                <div className="w-16 h-16 rounded-2xl bg-white p-2 flex items-center justify-center shrink-0 shadow-lg">
+                                    {activeUniversity.logo ? (
+                                        <img
+                                            src={activeUniversity.logo}
+                                            alt={activeUniversity.name}
+                                            className="max-w-full max-h-full object-contain"
+                                        />
+                                    ) : (
+                                        <School className="w-7 h-7 text-slate-700" />
+                                    )}
+                                </div>
+                                <div className="min-w-0 flex-1 space-y-1">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="text-sm font-black tracking-wide text-amber-300 font-mono">
+                                            {activeUniversity.code}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setSelectedInst('all');
+                                                visitDirectory({ inst: 'all', page: 1 });
+                                            }}
+                                            className="inline-flex items-center gap-1 text-[11px] font-bold text-sky-200 hover:text-white bg-white/10 hover:bg-white/20 px-2 py-0.5 rounded-lg transition cursor-pointer"
+                                        >
+                                            <X className="w-3 h-3" /> Semua
+                                        </button>
+                                    </div>
+                                    <div className="text-xs text-slate-200 font-semibold">
+                                        <strong className="text-white text-sm">{totalFiltered}</strong> program
+                                        sepadan
+                                        {meritRange && (
+                                            <span className="text-sky-200/90">
+                                                {' '}
+                                                &bull; Merit {meritRange.min}%–{meritRange.max}%
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="flex items-center gap-5 bg-white/8 backdrop-blur-md border border-white/15 rounded-2xl px-5 py-3.5 shrink-0">
+                                <div>
+                                    <span className="block text-[10px] font-bold uppercase tracking-widest text-sky-200/80">
+                                        Paparan Aktif
+                                    </span>
+                                    <div className="flex items-baseline gap-1.5">
+                                        <span className="text-2xl font-black text-white tabular-nums">
+                                            {totalFiltered}
+                                        </span>
+                                        <span className="text-xs text-sky-200/80 font-semibold">
+                                            / {totalCatalogCount} kursus
+                                        </span>
+                                    </div>
+                                </div>
+                                <div className="h-9 w-px bg-white/15" />
+                                <div>
+                                    <span className="block text-[10px] font-bold uppercase tracking-widest text-sky-200/80">
+                                        {effectiveMeritScore ? 'Peluang Tinggi' : 'Julat Merit UPU'}
+                                    </span>
+                                    {effectiveMeritScore ? (
+                                        <span className="text-lg font-black text-emerald-300 tabular-nums">
+                                            {facetCounts.tinggi} kursus
+                                        </span>
+                                    ) : (
+                                        <span className="text-sm font-black text-amber-300 tabular-nums">
+                                            {meritRange ? `${meritRange.min}% – ${meritRange.max}%` : 'Syarat Terbuka'}
+                                        </span>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    {renderSimulatorBar()}
+                </section>
+
+                {directoryCatalogSections}
             </div>
         </UserLayout>
     );

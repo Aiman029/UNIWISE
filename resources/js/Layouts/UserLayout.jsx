@@ -23,6 +23,7 @@ import { PageSkeleton } from '@/Components/Skeleton';
 import HelpGuideDrawer from '@/Components/HelpGuideDrawer';
 import ChatbotDrawer from '@/Components/ChatbotDrawer';
 import FlashToast from '@/Components/FlashToast';
+import UserAvatar from '@/Components/UserAvatar';
 import { logoutFirebase } from '@/lib/firebase';
 
 export default function UserLayout({ children, activePage = 'dashboard' }) {
@@ -99,13 +100,13 @@ export default function UserLayout({ children, activePage = 'dashboard' }) {
         { id: 'dashboard', label: 'Papan Pemuka', href: '/dashboard', icon: LayoutDashboard },
         { id: 'academic', label: 'Keputusan SPM & Merit', href: '/spm-results', icon: GraduationCap },
         { id: 'riasec', label: 'Ujian Minat RIASEC', href: '/riasec', icon: Compass },
-        { id: 'directory', label: 'Direktori IPTA', href: '/directory', icon: School },
+        { id: 'directory', label: 'Direktori Kursus', href: '/directory', icon: School },
         { id: 'history', label: 'Rekod Sejarah', href: '/history', icon: HistoryIcon },
     ];
 
     const guestNavItems = [
         { id: 'home', label: 'Laman Utama', href: '/', icon: LayoutDashboard },
-        { id: 'directory', label: 'Direktori IPTA', href: '/directory', icon: School },
+        { id: 'directory', label: 'Direktori Kursus', href: '/directory', icon: School },
         { id: 'login', label: 'Log Masuk', href: '/login', icon: LogIn },
         { id: 'register', label: 'Daftar Akaun', href: '/register', icon: UserPlus },
     ];
@@ -198,17 +199,12 @@ export default function UserLayout({ children, activePage = 'dashboard' }) {
                             aria-expanded={profileDrawerOpen}
                             aria-haspopup="dialog"
                         >
-                            {user?.avatar ? (
-                                <img
-                                    src={user.avatar}
-                                    alt={user.name}
-                                    className="w-6 h-6 rounded-full object-cover ring-2 ring-violet-500/40"
-                                />
-                            ) : (
-                                <div className="w-6 h-6 rounded-full bg-gradient-to-tr from-[#18133d] via-indigo-700 to-violet-600 text-white text-[11px] font-extrabold flex items-center justify-center shadow-xs">
-                                    {user?.name ? user.name.charAt(0).toUpperCase() : 'U'}
-                                </div>
-                            )}
+                            <UserAvatar
+                                src={user?.avatar}
+                                name={user?.name}
+                                className="w-6 h-6 rounded-full object-cover ring-2 ring-violet-500/40"
+                                fallbackClassName="w-6 h-6 rounded-full bg-gradient-to-tr from-[#18133d] via-indigo-700 to-violet-600 text-white text-[11px] font-extrabold flex items-center justify-center shadow-xs"
+                            />
                             <span className="text-xs sm:text-sm font-extrabold text-slate-800 pr-0.5 truncate max-w-[110px] sm:max-w-[160px]">
                                 {user?.name || 'Pelajar'}
                             </span>
@@ -250,17 +246,12 @@ export default function UserLayout({ children, activePage = 'dashboard' }) {
                         {/* User Header Summary */}
                         <div className="p-4 bg-gradient-to-r from-[#18133d] to-[#2c226b] text-white flex items-center justify-between gap-3">
                             <div className="flex items-center gap-3 min-w-0">
-                                {user?.avatar ? (
-                                    <img
-                                        src={user.avatar}
-                                        alt={user.name}
-                                        className="w-10 h-10 rounded-full object-cover ring-2 ring-violet-400 shadow-xs shrink-0"
-                                    />
-                                ) : (
-                                    <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-violet-500 to-purple-500 text-white font-black text-sm flex items-center justify-center ring-2 ring-white/30 shadow-xs shrink-0">
-                                        {user?.name ? user.name.charAt(0).toUpperCase() : 'U'}
-                                    </div>
-                                )}
+                                <UserAvatar
+                                    src={user?.avatar}
+                                    name={user?.name}
+                                    className="w-10 h-10 rounded-full object-cover ring-2 ring-violet-400 shadow-xs shrink-0"
+                                    fallbackClassName="w-10 h-10 rounded-full bg-gradient-to-tr from-violet-500 to-purple-500 text-white font-black text-sm flex items-center justify-center ring-2 ring-white/30 shadow-xs shrink-0"
+                                />
                                 <div className="min-w-0 flex-1">
                                     <div className="text-xs font-extrabold text-white truncate leading-tight">
                                         {user?.name}

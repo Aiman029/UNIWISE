@@ -21,27 +21,106 @@ class AcademicResultController extends Controller
         'Sejarah',
     ];
 
-    public const AVAILABLE_ELECTIVES = [
-        'Matematik Tambahan',
-        'Fizik',
-        'Kimia',
-        'Biologi',
-        'Pendidikan Islam',
-        'Pendidikan Moral',
-        'Pendidikan Seni Visual',
-        'Prinsip Perakaunan',
-        'Ekonomi',
-        'Perniagaan',
-        'Geografi',
-        'Sains Komputer',
-        'Grafik Komunikasi Teknikal',
-        'Asas Kelestarian',
-        'Tasawwur Islam',
-        'Bahasa Arab',
-        'Bahasa Cina',
-        'Bahasa Tamil',
-        'Kesusasteraan Melayu',
+    public const ELECTIVE_GROUPS = [
+        'Teras Aliran & Nilai' => [
+            'Sains',
+            'Pendidikan Islam',
+            'Pendidikan Moral',
+        ],
+        'STEM (Sains Tulen, Matematik & Teknologi)' => [
+            'Matematik Tambahan',
+            'Fizik',
+            'Kimia',
+            'Biologi',
+            'Sains Tambahan',
+            'Sains Komputer',
+            'Grafik Komunikasi Teknikal',
+            'Asas Kelestarian',
+            'Reka Cipta',
+            'Pertanian',
+            'Sains Rumah Tangga',
+            'Sains Sukan',
+            'Pengajian Kejuruteraan Awam',
+            'Pengajian Kejuruteraan Mekanikal',
+            'Pengajian Kejuruteraan Elektrik dan Elektronik',
+            'Lukisan Kejuruteraan',
+            'Teknologi Maklumat dan Komunikasi',
+        ],
+        'Perniagaan, Perakaunan & Kemanusiaan' => [
+            'Prinsip Perakaunan',
+            'Ekonomi',
+            'Perniagaan',
+            'Geografi',
+            'Pendidikan Seni Visual',
+            'Pendidikan Muzik',
+        ],
+        'Pengajian Islam, KBD & Tahfiz (KBT)' => [
+            'Tasawwur Islam',
+            'Pendidikan Al-Quran dan As-Sunnah',
+            'Pendidikan Syariah Islamiah',
+            'Usul Al-Din',
+            'Al-Syariah',
+            "Al-Lughah Al-Arabiah Al-Mu'asirah",
+            "Manahij Al-'Ulum Al-Islamiah",
+            'Al-Adab Wa Al-Balaghah',
+            'Hifz Al-Quran',
+            'Maharat Al-Quran',
+            'Turath Al-Quran Wa Al-Sunnah',
+            'Turath Dirasat Islamiah',
+            'Turath Bahasa Arab',
+        ],
+        'Bahasa & Kesusasteraan' => [
+            'Bahasa Arab',
+            'Bahasa Cina',
+            'Bahasa Tamil',
+            'Bahasa Iban',
+            'Bahasa Kadazandusun',
+            'Bahasa Semai',
+            'Bahasa Perancis',
+            'Bahasa Jepun',
+            'Bahasa Jerman',
+            'Bahasa Korea',
+            'Kesusasteraan Melayu Komunikatif',
+            'Kesusasteraan Melayu',
+            'Kesusasteraan Inggeris',
+            'Kesusasteraan Cina',
+            'Kesusasteraan Tamil',
+        ],
+        'Mata Pelajaran Vokasional (MPV)' => [
+            'Produksi Multimedia',
+            'Grafik Berkomputer',
+            'Pembinaan Domestik',
+            'Pembuatan Perabot',
+            'Pendawaian Domestik',
+            'Menservis Peralatan Elektrik Domestik',
+            'Menservis Automotif',
+            'Menservis Motosikal',
+            'Kimpalan Arka dan Gas',
+            'Penyejukan dan Penyamanan Udara',
+            'Katering dan Penyajian',
+            'Pemprosesan Makanan',
+            'Rekaan dan Jahitan Pakaian',
+            'Asuhan dan Pendidikan Awal Kanak-kanak',
+            'Landskap dan Nurseri',
+            'Tanaman Makanan',
+            'Akuakultur dan Haiwan Rekreasi',
+            'Gerontologi Asas dan Geriatrik',
+            'Penjagaan Muka dan Penggayaan Rambut',
+            'Hiasan Dalaman',
+            'Seni Reka Tanda',
+            'Pemasangan Paip Domestik',
+        ],
     ];
+
+    /**
+     * Flatten all elective subjects across categories.
+     *
+     * @return list<string>
+     */
+    public static function allElectives(): array
+    {
+        return array_values(array_unique(array_merge(...array_values(self::ELECTIVE_GROUPS))));
+    }
 
     public const STREAMS = [
         'STEM A (Fizik, Kimia, Matematik Tambahan)',
@@ -50,6 +129,72 @@ class AcademicResultController extends Controller
         'Sastera & Kemanusiaan',
         'Perniagaan & Perakaunan',
         'Agama',
+    ];
+
+    public const STREAM_PACKAGES = [
+        'STEM A (Fizik, Kimia, Matematik Tambahan)' => [
+            'defaults' => ['Fizik', 'Kimia', 'Matematik Tambahan'],
+            'options' => ['Fizik', 'Kimia', 'Matematik Tambahan', 'Biologi', 'Sains Komputer'],
+        ],
+        'STEM B (Biologi, Kimia, Fizik/Matematik Tambahan)' => [
+            'defaults' => ['Biologi', 'Kimia', 'Fizik'],
+            'options' => ['Biologi', 'Kimia', 'Fizik', 'Matematik Tambahan', 'Sains Komputer', 'Pertanian', 'Sains Rumah Tangga', 'Sains Sukan'],
+        ],
+        'STEM C (Teknikal & Vokasional)' => [
+            'defaults' => ['Sains', 'Grafik Komunikasi Teknikal', 'Sains Komputer'],
+            'options' => [
+                'Sains',
+                'Grafik Komunikasi Teknikal',
+                'Sains Komputer',
+                'Asas Kelestarian',
+                'Reka Cipta',
+                'Pertanian',
+                'Sains Rumah Tangga',
+                'Pengajian Kejuruteraan Awam',
+                'Pengajian Kejuruteraan Mekanikal',
+                'Pengajian Kejuruteraan Elektrik dan Elektronik',
+                'Lukisan Kejuruteraan',
+                'Teknologi Maklumat dan Komunikasi',
+                'Produksi Multimedia',
+                'Grafik Berkomputer',
+            ],
+        ],
+        'Sastera & Kemanusiaan' => [
+            'defaults' => ['Sains', 'Geografi', 'Pendidikan Seni Visual'],
+            'options' => [
+                'Sains',
+                'Geografi',
+                'Pendidikan Seni Visual',
+                'Pendidikan Muzik',
+                'Kesusasteraan Melayu Komunikatif',
+                'Kesusasteraan Melayu',
+                'Kesusasteraan Inggeris',
+                'Sains Sukan',
+                'Pendidikan Islam',
+                'Pendidikan Moral',
+            ],
+        ],
+        'Perniagaan & Perakaunan' => [
+            'defaults' => ['Prinsip Perakaunan', 'Ekonomi', 'Perniagaan'],
+            'options' => ['Prinsip Perakaunan', 'Ekonomi', 'Perniagaan', 'Sains', 'Matematik Tambahan', 'Geografi'],
+        ],
+        'Agama' => [
+            'defaults' => ['Pendidikan Al-Quran dan As-Sunnah', 'Pendidikan Syariah Islamiah', 'Bahasa Arab'],
+            'options' => [
+                'Pendidikan Al-Quran dan As-Sunnah',
+                'Pendidikan Syariah Islamiah',
+                'Bahasa Arab',
+                'Tasawwur Islam',
+                'Usul Al-Din',
+                'Al-Syariah',
+                "Al-Lughah Al-Arabiah Al-Mu'asirah",
+                "Manahij Al-'Ulum Al-Islamiah",
+                'Al-Adab Wa Al-Balaghah',
+                'Hifz Al-Quran',
+                'Maharat Al-Quran',
+                'Sains',
+            ],
+        ],
     ];
 
     public const GRADES = ['A+', 'A', 'A-', 'B+', 'B', 'C+', 'C', 'D', 'E', 'G'];
@@ -66,15 +211,17 @@ class AcademicResultController extends Controller
             'existingStream' => $stream,
             'meritScore' => $meritScore,
             'universalSubjects' => self::UNIVERSAL_SUBJECTS,
-            'availableElectives' => self::AVAILABLE_ELECTIVES,
+            'availableElectives' => self::allElectives(),
+            'electiveGroups' => self::ELECTIVE_GROUPS,
             'streams' => self::STREAMS,
+            'streamPackages' => self::STREAM_PACKAGES,
             'grades' => self::GRADES,
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
-        $allowedSubjects = array_merge(self::UNIVERSAL_SUBJECTS, self::AVAILABLE_ELECTIVES);
+        $allowedSubjects = array_merge(self::UNIVERSAL_SUBJECTS, self::allElectives());
 
         $request->validate([
             'stream' => ['required', 'string', Rule::in(self::STREAMS)],

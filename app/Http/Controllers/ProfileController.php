@@ -22,6 +22,7 @@ class ProfileController extends Controller
                 'role' => $request->user()->role,
                 'status' => $request->user()->status,
                 'avatar' => $request->user()->avatarUrl(),
+                'auth_provider' => $request->user()->auth_provider ?? 'local',
             ],
         ]);
     }
@@ -34,6 +35,7 @@ class ProfileController extends Controller
                 'name' => $request->user()->name,
                 'email' => $request->user()->email,
                 'avatar' => $request->user()->avatarUrl(),
+                'auth_provider' => $request->user()->auth_provider ?? 'local',
             ],
         ]);
     }
@@ -53,6 +55,12 @@ class ProfileController extends Controller
 
         // If trying to change password
         if ($request->filled('new_password')) {
+            if ($user->auth_provider === 'google') {
+                return back()->withErrors([
+                    'current_password' => 'Akaun Google tidak mempunyai kata laluan tempatan. Sila urus kata laluan melalui Akaun Google anda.',
+                ])->with('error', 'Akaun Google tidak boleh menukar kata laluan di sini.');
+            }
+
             if (! $request->filled('current_password') || ! Hash::check($request->current_password, $user->password)) {
                 return back()->withErrors([
                     'current_password' => 'Kata laluan semasa atau pengesahan kata laluan baharu tidak sepadan.',

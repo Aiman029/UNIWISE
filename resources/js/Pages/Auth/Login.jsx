@@ -39,6 +39,8 @@ export default function Login() {
     const [firebaseError, setFirebaseError] = useState('');
     const [resetMessage, setResetMessage] = useState('');
     const [unverifiedUser, setUnverifiedUser] = useState(null);
+    const [forgotMode, setForgotMode] = useState(false);
+    const [resetEmail, setResetEmail] = useState('');
 
     const { data, setData, post, processing, errors } = useForm({
         email: '',
@@ -83,17 +85,28 @@ export default function Login() {
         }
     }
 
-    async function handleForgotPassword() {
+    function openForgotMode() {
         setFirebaseError('');
         setResetMessage('');
-        if (!data.email.trim()) {
-            setFirebaseError('Sila masukkan alamat emel anda dahulu untuk menetapkan semula kata laluan.');
+        setResetEmail(data.email.trim());
+        setForgotMode(true);
+    }
+
+    async function handleForgotPassword(e) {
+        if (e) e.preventDefault();
+        setFirebaseError('');
+        setResetMessage('');
+        const targetEmail = (forgotMode ? resetEmail : data.email).trim();
+        if (!targetEmail) {
+            setFirebaseError('Sila masukkan alamat emel anda untuk menetapkan semula kata laluan.');
             return;
         }
         setFirebaseBusy(true);
         try {
-            await sendFirebasePasswordReset(data.email);
-            setResetMessage(`Pautan tetapan semula kata laluan telah dihantar ke ${data.email.trim()}.`);
+            await sendFirebasePasswordReset(targetEmail);
+            setResetMessage(
+                `Jika akaun emel wujud, pautan tetapan semula kata laluan telah dihantar ke ${targetEmail}. Sila semak peti masuk atau folder Spam.`
+            );
         } catch (err) {
             setFirebaseError(mapFirebaseAuthError(err));
         } finally {
@@ -235,10 +248,12 @@ export default function Login() {
                         {/* Card Header */}
                         <div className="text-center mb-7">
                             <h1 className="text-3xl sm:text-[34px] font-bold tracking-tight text-white">
-                                Log Masuk
+                                {forgotMode ? 'Lupa Kata Laluan' : 'Log Masuk'}
                             </h1>
                             <p className="mt-2 text-sm italic text-slate-400 font-normal">
-                                Bersedia untuk merintis laluan anda?
+                                {forgotMode
+                                    ? 'Masukkan emel berdaftar anda untuk menerima pautan reset.'
+                                    : 'Bersedia untuk merintis laluan anda?'}
                             </p>
                         </div>
 
@@ -269,6 +284,60 @@ export default function Login() {
                             </div>
                         )}
 
+                        {forgotMode ? (
+                            <form onSubmit={handleForgotPassword} className="space-y-5">
+                                <div>
+                                    <label
+                                        htmlFor="reset-email"
+                                        className="block text-[11px] font-semibold text-slate-300 uppercase tracking-wider mb-2"
+                                    >
+                                        Alamat Emel Berdaftar
+                                    </label>
+                                    <div className="relative group">
+                                        <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-indigo-300 transition-colors">
+                                            <Mail className="w-4 h-4" />
+                                        </div>
+                                        <input
+                                            id="reset-email"
+                                            type="email"
+                                            value={resetEmail}
+                                            onChange={(e) => setResetEmail(e.target.value)}
+                                            required
+                                            autoFocus
+                                            autoComplete="email"
+                                            placeholder="pelajar@contoh.com"
+                                            className="w-full pl-10 pr-4 py-3 rounded-xl border border-indigo-300/20 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/25 text-sm font-medium transition bg-[#1c2345]/75 hover:bg-[#212950]/85 focus:bg-[#212950] text-white outline-none placeholder:text-slate-400/75"
+                                        />
+                                    </div>
+                                </div>
+
+                                <p className="text-[11px] text-slate-400 leading-relaxed bg-white/[0.04] border border-white/10 rounded-xl p-3">
+                                    Khas untuk akaun <strong className="text-slate-200">emel &amp; kata laluan</strong>. Jika anda log masuk menggunakan Google, sila urus kata laluan terus melalui Akaun Google anda.
+                                </p>
+
+                                <button
+                                    type="submit"
+                                    disabled={isSubmitting}
+                                    className="w-full py-3.5 rounded-full bg-gradient-to-r from-violet-600 via-indigo-600 to-blue-500 hover:from-violet-500 hover:via-indigo-500 hover:to-blue-400 text-white text-sm font-bold tracking-wider shadow-[0_0_25px_rgba(99,102,241,0.5)] hover:shadow-[0_0_32px_rgba(99,102,241,0.7)] transition-all duration-200 active:scale-[0.99] disabled:opacity-50 cursor-pointer"
+                                >
+                                    {isSubmitting ? 'MENGHANTAR...' : 'HANTAR PAUTAN RESET'}
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setForgotMode(false);
+                                        setFirebaseError('');
+                                        setResetMessage('');
+                                    }}
+                                    className="w-full py-2 text-xs font-semibold text-indigo-300 hover:text-white transition cursor-pointer flex items-center justify-center gap-1.5"
+                                >
+                                    <ArrowLeft className="w-3.5 h-3.5" />
+                                    <span>Kembali ke Log Masuk</span>
+                                </button>
+                            </form>
+                        ) : (
+                        <>
                         {/* Google Sign-In via Firebase */}
                         {firebaseEnabled && (
                             <>
@@ -386,9 +455,9 @@ export default function Login() {
 
                                 <button
                                     type="button"
-                                    onClick={handleForgotPassword}
+                                    onClick={openForgotMode}
                                     disabled={isSubmitting}
-                                    className="text-indigo-300/80 hover:text-indigo-200 transition cursor-pointer disabled:opacity-50"
+                                    className="font-bold text-amber-300 hover:text-amber-200 underline decoration-amber-300/60 underline-offset-4 drop-shadow-[0_0_8px_rgba(251,191,36,0.4)] transition cursor-pointer disabled:opacity-50"
                                 >
                                     Lupa kata laluan?
                                 </button>
@@ -417,6 +486,8 @@ export default function Login() {
                                 Daftar Sekarang
                             </Link>
                         </p>
+                        </>
+                        )}
 
                         {/* Card Footer Mini Logo */}
                         <div className="mt-6 pt-2 flex items-center justify-center gap-1.5 opacity-85">

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Head, Link } from '@inertiajs/react';
 import UserLayout from '@/Layouts/UserLayout';
+import UserAvatar from '@/Components/UserAvatar';
 import { User, Mail, ShieldCheck, Edit3 } from 'lucide-react';
 
 export default function Show({ user }) {
@@ -17,17 +18,16 @@ export default function Show({ user }) {
                 {/* Profile Card matching Figure 3.2.1.2.2 */}
                 <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 flex flex-col items-center">
                     <div className="mb-6 relative">
-                        {user.avatar ? (
-                            <img
-                                src={user.avatar}
-                                alt={user.name}
-                                className="w-28 h-28 rounded-full object-cover ring-4 ring-sky-100 shadow-md"
-                            />
-                        ) : (
-                            <div className="w-28 h-28 rounded-full bg-slate-100 border-2 border-dashed border-slate-300 flex items-center justify-center text-slate-400">
-                                <User className="w-14 h-14" />
-                            </div>
-                        )}
+                        <UserAvatar
+                            src={user.avatar}
+                            name={user.name}
+                            className="w-28 h-28 rounded-full object-cover ring-4 ring-sky-100 shadow-md"
+                            fallbackContent={
+                                <div className="w-28 h-28 rounded-full bg-slate-100 border-2 border-dashed border-slate-300 flex items-center justify-center text-slate-400">
+                                    <User className="w-14 h-14" />
+                                </div>
+                            }
+                        />
                     </div>
 
                     <div className="w-full max-w-md space-y-4 bg-slate-50 p-6 rounded-xl border border-slate-100">

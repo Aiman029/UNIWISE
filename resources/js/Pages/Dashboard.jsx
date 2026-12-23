@@ -4,6 +4,7 @@ import UserLayout from '@/Layouts/UserLayout';
 import RiasecRadarChart from '@/Components/RiasecRadarChart';
 import OnboardingModal from '@/Components/OnboardingModal';
 import UpuShortlistDrawer from '@/Components/UpuShortlistDrawer';
+import UserAvatar from '@/Components/UserAvatar';
 import { useUpuShortlist } from '@/Utils/upuShortlist';
 import { logoutFirebase } from '@/lib/firebase';
 import {
@@ -154,17 +155,12 @@ export default function Dashboard({
 
                     {/* Quick Profile Pill on Hero */}
                     <div className="flex items-center gap-3 bg-white/10 backdrop-blur-md px-4 py-3 rounded-2xl border border-white/15 shrink-0 shadow-lg">
-                        {user?.avatar ? (
-                            <img
-                                src={user.avatar}
-                                alt={user.name}
-                                className="w-12 h-12 rounded-full object-cover ring-2 ring-amber-400 shadow-md"
-                            />
-                        ) : (
-                            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-violet-500 via-purple-500 to-amber-500 text-white flex items-center justify-center font-black text-lg shadow-md ring-2 ring-white/20">
-                                {user?.name ? user.name.charAt(0).toUpperCase() : 'U'}
-                            </div>
-                        )}
+                        <UserAvatar
+                            src={user?.avatar}
+                            name={user?.name}
+                            className="w-12 h-12 rounded-full object-cover ring-2 ring-amber-400 shadow-md shrink-0"
+                            fallbackClassName="w-12 h-12 rounded-2xl bg-gradient-to-tr from-violet-500 via-purple-500 to-amber-500 text-white flex items-center justify-center font-black text-lg shadow-md ring-2 ring-white/20 shrink-0"
+                        />
                         <div>
                             <div className="text-xs font-bold text-white truncate max-w-[140px]">
                                 {user?.name}
@@ -388,17 +384,12 @@ export default function Dashboard({
                         </div>
 
                         <div className="flex items-center gap-4 my-2">
-                            {user?.avatar ? (
-                                <img
-                                    src={user.avatar}
-                                    alt={user.name}
-                                    className="w-16 h-16 rounded-2xl object-cover ring-4 ring-violet-100 shadow-md"
-                                />
-                            ) : (
-                                <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-[#18133d] via-indigo-700 to-violet-600 text-white flex items-center justify-center font-black text-2xl shadow-md ring-4 ring-violet-100">
-                                    {user?.name ? user.name.charAt(0).toUpperCase() : 'U'}
-                                </div>
-                            )}
+                            <UserAvatar
+                                src={user?.avatar}
+                                name={user?.name}
+                                className="w-16 h-16 rounded-2xl object-cover ring-4 ring-violet-100 shadow-md shrink-0"
+                                fallbackClassName="w-16 h-16 rounded-2xl bg-gradient-to-tr from-[#18133d] via-indigo-700 to-violet-600 text-white flex items-center justify-center font-black text-2xl shadow-md ring-4 ring-violet-100 shrink-0"
+                            />
 
                             <div>
                                 <h3 className="font-display text-xl font-extrabold text-slate-900 leading-tight">

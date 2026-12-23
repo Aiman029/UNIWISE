@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { Menu, X } from 'lucide-react';
 
 const FAQ_ITEMS = [
@@ -25,6 +25,7 @@ const NAV_ITEMS = [
     { id: 'home', label: 'Utama', href: '/' },
     { id: 'about', label: 'Tentang Kami', href: '/about' },
     { id: 'riasec', label: 'Kenali RIASEC', href: '/kenali-riasec' },
+    { id: 'directory', label: 'Direktori Kursus', href: '/directory' },
 ];
 
 export default function LandingLayout({
@@ -35,6 +36,8 @@ export default function LandingLayout({
     footerTag = 'BIMBINGAN HALATUJU SPM · UNIWISE',
     children,
 }) {
+    const { auth } = usePage().props;
+    const user = auth?.user;
     const internalNavRef = useRef(null);
     const resolvedNavRef = navRef || internalNavRef;
     const progressBarRef = useRef(null);
@@ -117,12 +120,20 @@ export default function LandingLayout({
                     </ul>
 
                     <div className="uw-nav-actions uw-nav-actions-desktop">
-                        <Link href="/login" className="uw-btn uw-btn-ghost-light">
-                            Log Masuk
-                        </Link>
-                        <Link href="/register" className="uw-btn uw-btn-amber">
-                            Daftar Masuk
-                        </Link>
+                        {user ? (
+                            <Link href="/dashboard" className="uw-btn uw-btn-amber">
+                                Papan Pemuka
+                            </Link>
+                        ) : (
+                            <>
+                                <Link href="/login" className="uw-btn uw-btn-ghost-light">
+                                    Log Masuk
+                                </Link>
+                                <Link href="/register" className="uw-btn uw-btn-amber">
+                                    Daftar Masuk
+                                </Link>
+                            </>
+                        )}
                     </div>
 
                     <button
@@ -157,20 +168,33 @@ export default function LandingLayout({
                         ))}
                     </div>
                     <div className="uw-mobile-actions">
-                        <Link
-                            href="/login"
-                            onClick={() => setMobileMenuOpen(false)}
-                            className="uw-btn uw-btn-ghost-light"
-                        >
-                            Log Masuk
-                        </Link>
-                        <Link
-                            href="/register"
-                            onClick={() => setMobileMenuOpen(false)}
-                            className="uw-btn uw-btn-amber"
-                        >
-                            Daftar Masuk
-                        </Link>
+                        {user ? (
+                            <Link
+                                href="/dashboard"
+                                onClick={() => setMobileMenuOpen(false)}
+                                className="uw-btn uw-btn-amber"
+                                style={{ gridColumn: '1 / -1' }}
+                            >
+                                Papan Pemuka
+                            </Link>
+                        ) : (
+                            <>
+                                <Link
+                                    href="/login"
+                                    onClick={() => setMobileMenuOpen(false)}
+                                    className="uw-btn uw-btn-ghost-light"
+                                >
+                                    Log Masuk
+                                </Link>
+                                <Link
+                                    href="/register"
+                                    onClick={() => setMobileMenuOpen(false)}
+                                    className="uw-btn uw-btn-amber"
+                                >
+                                    Daftar Masuk
+                                </Link>
+                            </>
+                        )}
                     </div>
                 </div>
             </div>

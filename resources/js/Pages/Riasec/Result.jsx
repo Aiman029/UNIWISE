@@ -1,6 +1,7 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Head, Link, usePage } from '@inertiajs/react';
 import UserLayout from '@/Layouts/UserLayout';
+import '../../../css/directory-editorial.css';
 import RiasecRadarChart from '@/Components/RiasecRadarChart';
 import RiasecBadges from '@/Components/RiasecBadges';
 import ImksBreakdownCard from '@/Components/ImksBreakdownCard';
@@ -24,6 +25,12 @@ import {
     BookOpen,
     Info,
     ArrowRight,
+    ArrowDown,
+    ArrowUpDown,
+    ChevronLeft,
+    ChevronRight,
+    ChevronUp,
+    ChevronDown,
     School,
     X,
     FileText,
@@ -37,6 +44,43 @@ import {
     Scale,
     RotateCcw,
 } from 'lucide-react';
+
+const PROGRAMS_PER_PAGE = 10;
+
+const CHANCE_BAR_COLOR = {
+    tinggi: 'bg-emerald-500',
+    sederhana: 'bg-amber-400',
+    sasaran: 'bg-sky-500',
+    temuduga: 'bg-purple-500',
+    terbuka: 'bg-purple-500',
+};
+
+const RIASEC_CHIP_THEME = {
+    Realistic: {
+        active: 'bg-emerald-600 text-white border-emerald-600 shadow-xs',
+        idle: 'bg-white text-emerald-800 border-emerald-200 hover:border-emerald-400',
+    },
+    Investigative: {
+        active: 'bg-sky-600 text-white border-sky-600 shadow-xs',
+        idle: 'bg-white text-sky-800 border-sky-200 hover:border-sky-400',
+    },
+    Artistic: {
+        active: 'bg-purple-600 text-white border-purple-600 shadow-xs',
+        idle: 'bg-white text-purple-800 border-purple-200 hover:border-purple-400',
+    },
+    Social: {
+        active: 'bg-rose-600 text-white border-rose-600 shadow-xs',
+        idle: 'bg-white text-rose-800 border-rose-200 hover:border-rose-400',
+    },
+    Enterprising: {
+        active: 'bg-amber-500 text-slate-950 border-amber-500 shadow-xs',
+        idle: 'bg-white text-amber-900 border-amber-200 hover:border-amber-400',
+    },
+    Conventional: {
+        active: 'bg-indigo-600 text-white border-indigo-600 shadow-xs',
+        idle: 'bg-white text-indigo-800 border-indigo-200 hover:border-indigo-400',
+    },
+};
 
 export default function Result({
     sessionId,
@@ -72,6 +116,9 @@ export default function Result({
     const [selectedChance, setSelectedChance] = useState('all');
     const [selectedRiasec, setSelectedRiasec] = useState('all');
     const [selectedSort, setSelectedSort] = useState('riasec_desc');
+    const [expandAllInstitutions, setExpandAllInstitutions] = useState(false);
+    const [currentPage, setCurrentPage] = useState(1);
+    const listTopRef = useRef(null);
 
     // Resolved Top 2 / Top 3 student traits
     const resolvedTopTraits = useMemo(() => {
@@ -242,76 +289,187 @@ export default function Result({
         return list;
     }, [programmesWithChance, searchQuery, selectedInst, selectedLevel, selectedChance, selectedRiasec, selectedSort]);
 
+    // Reset to page 1 whenever filters or sort order change
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchQuery, selectedInst, selectedLevel, selectedChance, selectedRiasec, selectedSort]);
+
+    const totalPages = Math.max(1, Math.ceil(filteredProgrammes.length / PROGRAMS_PER_PAGE));
+    const safePage = Math.min(currentPage, totalPages);
+    const pageStartIndex = (safePage - 1) * PROGRAMS_PER_PAGE;
+    const paginatedProgrammes = useMemo(
+        () => filteredProgrammes.slice(pageStartIndex, pageStartIndex + PROGRAMS_PER_PAGE),
+        [filteredProgrammes, pageStartIndex]
+    );
+    const showingFrom = filteredProgrammes.length === 0 ? 0 : pageStartIndex + 1;
+    const showingTo = Math.min(pageStartIndex + PROGRAMS_PER_PAGE, filteredProgrammes.length);
+
+    const goToPage = (page) => {
+        const clamped = Math.max(1, Math.min(totalPages, page));
+        setCurrentPage(clamped);
+        listTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    const hasActiveFilters =
+        Boolean(searchQuery.trim()) ||
+        selectedInst !== 'all' ||
+        selectedLevel !== 'all' ||
+        selectedChance !== 'all' ||
+        selectedRiasec !== 'all';
+
+    const resetAllFilters = () => {
+        setSearchQuery('');
+        setSelectedInst('all');
+        setSelectedLevel('all');
+        setSelectedChance('all');
+        setSelectedRiasec('all');
+    };
+
     return (
         <UserLayout activePage="riasec">
             <Head title="Keputusan Penilaian RIASEC & Padanan Program IPTA" />
 
-            <div className="max-w-5xl mx-auto space-y-8">
-                {/* Result Hero Banner matching Figure 3.2.1.4.5 */}
-                <div className="bg-white rounded-3xl shadow-sm border border-slate-200 p-8 md:p-10">
-                    <div className="flex flex-col lg:flex-row items-center gap-8">
-                        {/* Radar Chart Display */}
-                        <div className="w-full lg:w-1/2 flex flex-col items-center justify-center p-4 bg-slate-50 rounded-2xl border border-slate-100">
-                            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
-                                GRAF PERSONALITI RIASEC
-                            </span>
-                            <RiasecRadarChart scores={riasecScores} size={280} maxVal={scoreMax} />
+            <div className="max-w-6xl mx-auto space-y-6 pb-16">
+                {/* 1. EDITORIAL DARK INDIGO RESULT HERO */}
+                <section
+                    className="relative overflow-hidden rounded-[30px] p-6 sm:p-8 lg:p-10 text-white shadow-2xl border border-white/10"
+                    style={{
+                        background:
+                            'radial-gradient(ellipse 65% 90% at 88% 12%, rgba(124, 58, 237, 0.44), transparent 56%), radial-gradient(ellipse 55% 75% at 8% 92%, rgba(168, 85, 247, 0.28), transparent 55%), linear-gradient(155deg, #120d2e 0%, #18133d 50%, #221a56 100%)',
+                    }}
+                >
+                    {/* Subtle geometric grid backdrop */}
+                    <div
+                        aria-hidden="true"
+                        className="absolute inset-0 pointer-events-none"
+                        style={{
+                            backgroundImage:
+                                'linear-gradient(to right, rgba(255,255,255,0.045) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.045) 1px, transparent 1px)',
+                            backgroundSize: '52px 52px',
+                            maskImage:
+                                'radial-gradient(ellipse 90% 90% at 50% 45%, #000 35%, transparent 100%)',
+                            WebkitMaskImage:
+                                'radial-gradient(ellipse 90% 90% at 50% 45%, #000 35%, transparent 100%)',
+                        }}
+                    />
+
+                    <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-9 items-center">
+                        {/* Left: Glowing Dark Radar Chart Card */}
+                        <div className="lg:col-span-5 flex flex-col items-center justify-center rounded-3xl bg-white/[0.06] border border-white/15 backdrop-blur-md p-5 sm:p-6 shadow-inner">
+                            <div className="w-full flex items-center justify-between mb-2 px-1">
+                                <span className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-purple-200/80">
+                                    Graf Radar RIASEC
+                                </span>
+                                <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-amber-300 border border-white/15">
+                                    Skala 0–{scoreMax}
+                                </span>
+                            </div>
+                            <RiasecRadarChart
+                                scores={riasecScores}
+                                size={300}
+                                maxVal={scoreMax}
+                                dark
+                            />
                         </div>
 
-                        {/* Trait Explanation & Dominant Trait Card */}
-                        <div className="w-full lg:w-1/2 space-y-4">
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider text-sky-700 bg-sky-50 border border-sky-200">
-                                <Award className="w-3.5 h-3.5" />
-                                Profil Personaliti Dominan
-                            </span>
-
-                            <h1 className="text-2xl md:text-3xl font-black text-slate-900 leading-tight uppercase">
-                                Personaliti Dominan Anda Ialah: <br />
-                                <span className="text-sky-600 underline decoration-sky-300">
-                                    {traitInfo.name || dominantTrait?.toUpperCase()}
+                        {/* Right: Dominant Trait Identity, Holland Code & Key Metrics */}
+                        <div className="lg:col-span-7 space-y-5">
+                            <div className="space-y-2.5">
+                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-mono text-[10.5px] font-bold uppercase tracking-[0.16em] bg-white/10 text-amber-300 border border-white/15">
+                                    <Award className="w-3.5 h-3.5 shrink-0" />
+                                    <span>
+                                        Profil Personaliti Dominan{imksResult ? ' • IMKS 2013' : ''}
+                                    </span>
                                 </span>
-                            </h1>
 
-                            <p className="text-sm font-semibold text-slate-700">
-                                {traitInfo.tagline}
-                            </p>
+                                <h1 className="font-display text-3xl sm:text-4xl lg:text-[42px] font-black tracking-tight leading-[1.06] text-white">
+                                    <span className="block text-indigo-100/90 text-xl sm:text-2xl font-bold tracking-tight mb-1">
+                                        Personaliti dominan anda ialah:
+                                    </span>
+                                    <span
+                                        className="italic bg-gradient-to-r from-amber-300 via-amber-400 to-orange-300 bg-clip-text text-transparent pr-1"
+                                    >
+                                        {traitInfo.name || dominantTrait?.toUpperCase()}
+                                    </span>
+                                </h1>
 
-                            <p className="text-sm text-slate-600 leading-relaxed bg-slate-50 p-4 rounded-xl border border-slate-100">
-                                {traitInfo.description}
-                            </p>
+                                {traitInfo.tagline && (
+                                    <p className="text-sm sm:text-base font-bold text-purple-200 flex items-center gap-2">
+                                        <span className="w-5 h-0.5 rounded-full bg-amber-400 inline-block" />
+                                        <span>{traitInfo.tagline}</span>
+                                    </p>
+                                )}
+                            </div>
 
-                            {/* Student's Top 2 / Top 3 Combined Holland Profile */}
+                            {traitInfo.description && (
+                                <p className="text-xs sm:text-sm text-indigo-100/85 leading-relaxed bg-white/[0.06] border border-white/12 rounded-2xl p-4 backdrop-blur-sm">
+                                    {traitInfo.description}
+                                </p>
+                            )}
+
+                            {/* Top 3 Holland Code & Dimension Chips */}
                             {resolvedTopTraits.length > 0 && (
-                                <div className="bg-gradient-to-br from-sky-50/80 to-indigo-50/70 p-4 rounded-2xl border border-sky-200/80 space-y-2.5">
-                                    <div className="flex items-center justify-between gap-2">
-                                        <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                                            <Compass className="w-3.5 h-3.5 text-sky-600" />
-                                            Gabungan Top {resolvedTopTraits.length} Dimensi RIASEC Anda
-                                        </span>
-                                        {(imksResult?.holland_code_display || hollandCode) && (
-                                            <span className="font-mono text-sm sm:text-base font-black tracking-wider px-3.5 py-1 rounded-xl bg-slate-900 text-amber-300 shadow-xs">
-                                                Kod: {imksResult?.holland_code_display || hollandCode}
+                                <div className="rounded-2xl bg-white/[0.07] border border-white/15 p-4 space-y-3 backdrop-blur-sm">
+                                    <div className="flex flex-wrap items-center justify-between gap-2.5">
+                                        <span className="font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-purple-200 flex items-center gap-1.5">
+                                            <Compass className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                                            <span>
+                                                Gabungan Top {resolvedTopTraits.length} Dimensi RIASEC
                                             </span>
+                                        </span>
+
+                                        {(imksResult?.holland_codes?.length > 0 ||
+                                            imksResult?.holland_code_display ||
+                                            hollandCode) && (
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                {(Array.isArray(imksResult?.holland_codes) &&
+                                                imksResult.holland_codes.length > 0
+                                                    ? imksResult.holland_codes
+                                                    : [imksResult?.holland_code_display || hollandCode]
+                                                ).map((code, idx) => (
+                                                    <span
+                                                        key={code}
+                                                        className={`font-mono text-xs sm:text-sm font-black tracking-[0.14em] px-3 py-1 rounded-xl border whitespace-nowrap ${
+                                                            idx === 0
+                                                                ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-sm'
+                                                                : 'bg-white/12 text-amber-200 border-white/20'
+                                                        }`}
+                                                    >
+                                                        {code}
+                                                    </span>
+                                                ))}
+                                            </div>
                                         )}
                                     </div>
+
                                     <div className="flex flex-wrap gap-2">
                                         {resolvedTopTraits.map((item) => {
                                             const meta = RIASEC_META[item.trait];
                                             return (
                                                 <div
                                                     key={item.trait}
-                                                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold border shadow-2xs ${
+                                                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border whitespace-nowrap ${
                                                         item.rank === 1
-                                                            ? meta?.primaryBadgeClass || 'bg-sky-100 text-sky-900 border-sky-300'
-                                                            : meta?.badgeClass || 'bg-white text-slate-700 border-slate-200'
+                                                            ? 'bg-white text-[#18133d] border-white shadow-sm'
+                                                            : 'bg-white/10 text-white border-white/20'
                                                     }`}
                                                 >
-                                                    <span className={`w-2 h-2 rounded-full ${meta?.dotClass || 'bg-sky-500'}`} />
+                                                    <span
+                                                        className={`w-2 h-2 rounded-full ${
+                                                            meta?.dotClass || 'bg-amber-400'
+                                                        }`}
+                                                    />
                                                     <span>
-                                                        #{item.rank} {item.trait}
+                                                        #{item.rank} {meta?.labelMs || item.trait}
                                                     </span>
-                                                    <span className="text-[10px] opacity-75 font-semibold">
-                                                        ({item.rank === 1 ? 'Utama' : `Sub ${item.rank - 1}`} • {item.score}/{scoreMax})
+                                                    <span
+                                                        className={`font-mono text-[10.5px] font-bold ${
+                                                            item.rank === 1
+                                                                ? 'text-indigo-700'
+                                                                : 'text-amber-300'
+                                                        }`}
+                                                    >
+                                                        {item.score}/{scoreMax}
                                                     </span>
                                                 </div>
                                             );
@@ -320,83 +478,117 @@ export default function Result({
                                 </div>
                             )}
 
-                            <div className="flex flex-wrap items-center gap-3 pt-1">
-                                <div className="text-xs font-medium text-slate-500 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200">
-                                    Markah Merit SPM Anda:
-                                    <span className="ml-1.5 font-black text-sky-700 text-sm">
-                                        {meritScore}%
-                                    </span>
+                            {/* Key Stat Tiles + Quick Actions */}
+                            <div className="flex flex-wrap items-stretch justify-between gap-3 pt-1">
+                                <div className="flex items-stretch gap-2.5 flex-wrap">
+                                    <div className="px-4 py-2.5 rounded-2xl bg-white/[0.08] border border-white/15 min-w-[140px]">
+                                        <span className="block font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] text-indigo-200/80">
+                                            Merit SPM Anda
+                                        </span>
+                                        <span className="font-display text-xl font-black text-emerald-300 tabular-nums">
+                                            {meritScore}%
+                                        </span>
+                                    </div>
+
+                                    <div className="px-4 py-2.5 rounded-2xl bg-white/[0.08] border border-white/15 min-w-[140px]">
+                                        <span className="block font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] text-indigo-200/80">
+                                            Program Padanan
+                                        </span>
+                                        <span className="font-display text-xl font-black text-white tabular-nums">
+                                            {programmes.length}{' '}
+                                            <span className="text-xs font-semibold text-indigo-200">
+                                                pilihan
+                                            </span>
+                                        </span>
+                                    </div>
                                 </div>
 
-                                <div className="text-xs font-medium text-slate-500 bg-indigo-50 text-indigo-700 px-3 py-1.5 rounded-xl border border-indigo-100">
-                                    Program Dipadankan:
-                                    <span className="ml-1 font-black text-sm">
-                                        {programmes.length} Pilihan
-                                    </span>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <a
+                                        href="#senarai-padanan"
+                                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold shadow-lg shadow-amber-400/20 transition cursor-pointer"
+                                    >
+                                        <span>Lihat Padanan</span>
+                                        <ArrowDown className="w-3.5 h-3.5" />
+                                    </a>
+                                    <Link
+                                        href="/riasec/quiz"
+                                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/18 text-white border border-white/20 text-xs font-bold transition"
+                                    >
+                                        <RotateCcw className="w-3.5 h-3.5" />
+                                        <span>Ulang Ujian</span>
+                                    </Link>
                                 </div>
                             </div>
                         </div>
                     </div>
-                </div>
+                </section>
 
                 {/* IMKS 2013 Cluster & Rounded/Exact Breakdown */}
                 <ImksBreakdownCard imksResult={imksResult} />
 
-                {/* Peluang Kemasukan Quick Stats Pill Bar (Glossy Console + Distribution Bar) */}
-                <div className="glossy-console rounded-[26px] p-5 space-y-3.5">
+                {/* 3. Analisis Peluang Kemasukan UPU */}
+                <section className="bg-white rounded-[28px] p-5 sm:p-6 shadow-sm border border-slate-200/80 space-y-4">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                            <TrendingUp className="w-4 h-4 text-indigo-600" />
-                            <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
-                                Analisis Peluang Kemasukan UPU Berdasarkan Skor Merit ({meritScore}%)
-                            </h3>
-                            <InfoTooltip
-                                title="Bagaimana Peluang Kemasukan Dianggarkan?"
-                                ariaLabel="Penjelasan peluang kemasukan"
-                            >
-                                <p>
-                                    Anggaran ini membandingkan <strong>Skor Merit SPM anda ({meritScore}%)</strong> dengan purata merit kemasukan UPU tahun-tahun lepas:
-                                </p>
-                                <p>
-                                    • <strong>Peluang Tinggi:</strong> Merit anda sama atau melebihi purata lepas.<br />
-                                    • <strong>Berdaya Saing:</strong> Merit anda menghampiri purata lepas (beza &le; 3.5%).<br />
-                                    • <strong>Sasaran Tinggi:</strong> Jurang merit &gt; 3.5% (pilihan aspirasi).<br />
-                                    • <strong>Temu Duga / Asas:</strong> Memerlukan temu duga atau ujian khas.
-                                </p>
-                            </InfoTooltip>
+                        <div className="flex items-center gap-3">
+                            <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-200/70 flex items-center justify-center shrink-0">
+                                <TrendingUp className="w-4 h-4" />
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                                <h3 className="font-display text-sm sm:text-base font-extrabold text-slate-900">
+                                    Analisis Peluang Kemasukan UPU
+                                </h3>
+                                <span className="font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                    Merit {meritScore}%
+                                </span>
+                                <InfoTooltip
+                                    title="Bagaimana Peluang Kemasukan Dianggarkan?"
+                                    ariaLabel="Penjelasan peluang kemasukan"
+                                >
+                                    <p>
+                                        Anggaran ini membandingkan <strong>Skor Merit SPM anda ({meritScore}%)</strong> dengan purata merit kemasukan UPU tahun-tahun lepas:
+                                    </p>
+                                    <p>
+                                        • <strong>Peluang Tinggi:</strong> Merit anda sama atau melebihi purata lepas.<br />
+                                        • <strong>Berdaya Saing:</strong> Merit anda menghampiri purata lepas (beza &le; 3.5%).<br />
+                                        • <strong>Sasaran Tinggi:</strong> Jurang merit &gt; 3.5% (pilihan aspirasi).<br />
+                                        • <strong>Temu Duga / Asas:</strong> Memerlukan temu duga atau ujian khas.
+                                    </p>
+                                </InfoTooltip>
+                            </div>
                         </div>
                         <span className="text-[11px] font-semibold text-slate-500">
-                            Klik mana-mana kad di bawah untuk menapis senarai
+                            Klik mana-mana kad untuk menapis senarai
                         </span>
                     </div>
 
-                    {/* Proportional Distribution Ratio Bar */}
+                    {/* Segmented Distribution Ratio Bar */}
                     {stats.total > 0 && (
-                        <div className="h-2 w-full rounded-full overflow-hidden bg-slate-100 flex shadow-inner">
+                        <div className="h-2.5 w-full rounded-full overflow-hidden bg-slate-100 flex gap-0.5 p-0.5">
                             {stats.tinggi > 0 && (
                                 <div
-                                    className="bg-emerald-500 transition-all duration-500"
+                                    className="bg-emerald-500 rounded-full transition-all duration-500"
                                     style={{ width: `${(stats.tinggi / stats.total) * 100}%` }}
                                     title={`Peluang Tinggi: ${stats.tinggi}`}
                                 />
                             )}
                             {stats.sederhana > 0 && (
                                 <div
-                                    className="bg-amber-400 transition-all duration-500"
+                                    className="bg-amber-400 rounded-full transition-all duration-500"
                                     style={{ width: `${(stats.sederhana / stats.total) * 100}%` }}
                                     title={`Berdaya Saing: ${stats.sederhana}`}
                                 />
                             )}
                             {stats.sasaran > 0 && (
                                 <div
-                                    className="bg-sky-500 transition-all duration-500"
+                                    className="bg-sky-500 rounded-full transition-all duration-500"
                                     style={{ width: `${(stats.sasaran / stats.total) * 100}%` }}
                                     title={`Sasaran Tinggi: ${stats.sasaran}`}
                                 />
                             )}
                             {stats.temuduga > 0 && (
                                 <div
-                                    className="bg-purple-500 transition-all duration-500"
+                                    className="bg-purple-500 rounded-full transition-all duration-500"
                                     style={{ width: `${(stats.temuduga / stats.total) * 100}%` }}
                                     title={`Temu Duga / Asas: ${stats.temuduga}`}
                                 />
@@ -404,173 +596,223 @@ export default function Result({
                         </div>
                     )}
 
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                        <button
-                            type="button"
-                            onClick={() => setSelectedChance(selectedChance === 'tinggi' ? 'all' : 'tinggi')}
-                            className={`p-3 rounded-2xl border text-left transition flex items-center justify-between cursor-pointer ${
-                                selectedChance === 'tinggi'
-                                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-md ring-2 ring-emerald-300'
-                                    : 'bg-emerald-50/75 border-emerald-200 hover:bg-emerald-100/70 text-emerald-900'
-                            }`}
-                        >
-                            <div>
-                                <span className="text-[11px] font-extrabold block">Peluang Tinggi</span>
-                                <span className="text-[10px] opacity-80">Melepasi purata lepas</span>
-                            </div>
-                            <span className="text-lg font-black tabular-nums">{stats.tinggi}</span>
-                        </button>
-
-                        <button
-                            type="button"
-                            onClick={() => setSelectedChance(selectedChance === 'sederhana' ? 'all' : 'sederhana')}
-                            className={`p-3 rounded-2xl border text-left transition flex items-center justify-between cursor-pointer ${
-                                selectedChance === 'sederhana'
-                                    ? 'bg-amber-500 text-white border-amber-500 shadow-md ring-2 ring-amber-300'
-                                    : 'bg-amber-50/75 border-amber-200 hover:bg-amber-100/70 text-amber-900'
-                            }`}
-                        >
-                            <div>
-                                <span className="text-[11px] font-extrabold block">Berdaya Saing</span>
-                                <span className="text-[10px] opacity-80">Hampir purata (&le; 3.5%)</span>
-                            </div>
-                            <span className="text-lg font-black tabular-nums">{stats.sederhana}</span>
-                        </button>
-
-                        <button
-                            type="button"
-                            onClick={() => setSelectedChance(selectedChance === 'sasaran' ? 'all' : 'sasaran')}
-                            className={`p-3 rounded-2xl border text-left transition flex items-center justify-between cursor-pointer ${
-                                selectedChance === 'sasaran'
-                                    ? 'bg-sky-600 text-white border-sky-600 shadow-md ring-2 ring-sky-300'
-                                    : 'bg-sky-50/75 border-sky-200 hover:bg-sky-100/70 text-sky-900'
-                            }`}
-                        >
-                            <div>
-                                <span className="text-[11px] font-extrabold block">Sasaran Tinggi</span>
-                                <span className="text-[10px] opacity-80">Beza &gt; 3.5% (Aspirasi)</span>
-                            </div>
-                            <span className="text-lg font-black tabular-nums">{stats.sasaran}</span>
-                        </button>
-
-                        <button
-                            type="button"
-                            onClick={() => setSelectedChance(selectedChance === 'temuduga' ? 'all' : 'temuduga')}
-                            className={`p-3 rounded-2xl border text-left transition flex items-center justify-between cursor-pointer ${
-                                selectedChance === 'temuduga'
-                                    ? 'bg-purple-600 text-white border-purple-600 shadow-md ring-2 ring-purple-300'
-                                    : 'bg-purple-50/75 border-purple-200 hover:bg-purple-100/70 text-purple-900'
-                            }`}
-                        >
-                            <div>
-                                <span className="text-[11px] font-extrabold block">Temu Duga / Asas</span>
-                                <span className="text-[10px] opacity-80">Ujian Khas / Terbuka</span>
-                            </div>
-                            <span className="text-lg font-black tabular-nums">{stats.temuduga}</span>
-                        </button>
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                        {[
+                            {
+                                id: 'tinggi',
+                                label: 'Peluang Tinggi',
+                                sub: 'Melepasi purata lepas',
+                                count: stats.tinggi,
+                                dot: 'bg-emerald-500',
+                                activeCard: 'bg-emerald-600 text-white border-emerald-600 shadow-lg shadow-emerald-600/20',
+                                idleCard: 'bg-slate-50/70 hover:bg-emerald-50/70 border-slate-200/80 hover:border-emerald-300 text-slate-900',
+                                idleNum: 'text-emerald-700',
+                                idlePill: 'bg-emerald-100 text-emerald-800',
+                            },
+                            {
+                                id: 'sederhana',
+                                label: 'Berdaya Saing',
+                                sub: 'Hampir purata (≤ 3.5%)',
+                                count: stats.sederhana,
+                                dot: 'bg-amber-400',
+                                activeCard: 'bg-amber-500 text-slate-950 border-amber-500 shadow-lg shadow-amber-500/20',
+                                idleCard: 'bg-slate-50/70 hover:bg-amber-50/70 border-slate-200/80 hover:border-amber-300 text-slate-900',
+                                idleNum: 'text-amber-700',
+                                idlePill: 'bg-amber-100 text-amber-800',
+                            },
+                            {
+                                id: 'sasaran',
+                                label: 'Sasaran Tinggi',
+                                sub: 'Beza > 3.5% (Aspirasi)',
+                                count: stats.sasaran,
+                                dot: 'bg-sky-500',
+                                activeCard: 'bg-sky-600 text-white border-sky-600 shadow-lg shadow-sky-600/20',
+                                idleCard: 'bg-slate-50/70 hover:bg-sky-50/70 border-slate-200/80 hover:border-sky-300 text-slate-900',
+                                idleNum: 'text-sky-700',
+                                idlePill: 'bg-sky-100 text-sky-800',
+                            },
+                            {
+                                id: 'temuduga',
+                                label: 'Temu Duga / Asas',
+                                sub: 'Ujian Khas / Terbuka',
+                                count: stats.temuduga,
+                                dot: 'bg-purple-500',
+                                activeCard: 'bg-purple-600 text-white border-purple-600 shadow-lg shadow-purple-600/20',
+                                idleCard: 'bg-slate-50/70 hover:bg-purple-50/70 border-slate-200/80 hover:border-purple-300 text-slate-900',
+                                idleNum: 'text-purple-700',
+                                idlePill: 'bg-purple-100 text-purple-800',
+                            },
+                        ].map((item) => {
+                            const active = selectedChance === item.id;
+                            const pct = stats.total > 0 ? Math.round((item.count / stats.total) * 100) : 0;
+                            return (
+                                <button
+                                    key={item.id}
+                                    type="button"
+                                    onClick={() => setSelectedChance(active ? 'all' : item.id)}
+                                    className={`p-4 rounded-2xl border text-left transition flex flex-col justify-between gap-2.5 cursor-pointer ${
+                                        active ? item.activeCard : item.idleCard
+                                    }`}
+                                >
+                                    <div className="flex items-center justify-between gap-2 w-full">
+                                        <span className="inline-flex items-center gap-1.5 text-xs font-extrabold">
+                                            <span
+                                                className={`w-2 h-2 rounded-full shrink-0 ${
+                                                    active ? 'bg-current opacity-85' : item.dot
+                                                }`}
+                                            />
+                                            <span>{item.label}</span>
+                                        </span>
+                                        <span
+                                            className={`font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-full tabular-nums ${
+                                                active ? 'bg-white/20 text-current' : item.idlePill
+                                            }`}
+                                        >
+                                            {pct}%
+                                        </span>
+                                    </div>
+                                    <div className="flex items-baseline justify-between gap-2">
+                                        <span
+                                            className={`font-display text-2xl sm:text-3xl font-black tabular-nums leading-none ${
+                                                active ? '' : item.idleNum
+                                            }`}
+                                        >
+                                            {item.count}
+                                        </span>
+                                        <span className="text-[10.5px] opacity-75 font-medium text-right">
+                                            {item.sub}
+                                        </span>
+                                    </div>
+                                </button>
+                            );
+                        })}
                     </div>
-                </div>
+                </section>
 
-                {/* Unified Glossy Search, Institution Crest Chips & RIASEC Filter Console (Zero Redundant Controls) */}
-                <div className="glossy-console rounded-[26px] p-4 sm:p-5 space-y-3.5">
-                    <div className="flex flex-col md:flex-row items-center gap-3">
+                {/* 4. Search, Institution & RIASEC Filter Console */}
+                <section className="bg-white rounded-[28px] p-4 sm:p-6 shadow-sm border border-slate-200/80 space-y-4">
+                    <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
                         {/* Search Bar */}
-                        <div className="relative w-full md:flex-1">
+                        <div className="relative flex-1">
                             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                             <input
                                 type="text"
-                                placeholder="Cari mengikut nama program, kod UPU (cth: UA4481001), atau universiti..."
+                                placeholder="Cari nama program, kod UPU (cth: UA4481001), atau universiti..."
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                className="w-full pl-10 pr-9 py-2.5 text-xs font-medium bg-white/90 border border-slate-200/90 rounded-2xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-400 transition shadow-2xs"
+                                className="w-full pl-10 pr-9 py-2.5 text-xs sm:text-sm font-medium bg-slate-50/70 border border-slate-200 rounded-2xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/35 focus:border-indigo-400 transition"
                             />
                             {searchQuery && (
                                 <button
                                     type="button"
                                     onClick={() => setSearchQuery('')}
-                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
                                     aria-label="Kosongkan carian"
                                 >
-                                    <X className="w-3.5 h-3.5" />
+                                    <X className="w-4 h-4" />
                                 </button>
                             )}
                         </div>
 
-                        {/* Sort Dropdown */}
-                        <div className="flex items-center gap-2 w-full md:w-auto shrink-0">
-                            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-500 whitespace-nowrap">
-                                <SlidersHorizontal className="w-3.5 h-3.5" />
-                                <span>Susun:</span>
-                            </div>
+                        {/* Sleek Sort Dropdown */}
+                        <div className="relative flex items-center shrink-0">
+                            <ArrowUpDown className="w-3.5 h-3.5 text-slate-400 absolute left-3.5 pointer-events-none" />
                             <select
                                 value={selectedSort}
                                 onChange={(e) => setSelectedSort(e.target.value)}
-                                className="w-full md:w-auto text-xs font-bold bg-white/90 border border-slate-200/90 rounded-2xl px-3 py-2.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 cursor-pointer"
+                                aria-label="Susun senarai program"
+                                className="w-full md:w-64 pl-9 pr-8 py-2.5 text-xs font-bold bg-slate-50/70 border border-slate-200 rounded-2xl text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/35 cursor-pointer"
                             >
-                                <option value="riasec_desc">Keserasian RIASEC + Peluang</option>
-                                <option value="chance_desc">Peluang Kemasukan Tertinggi</option>
-                                <option value="merit_desc">Merit UPU Tertinggi ke Terendah</option>
-                                <option value="merit_asc">Merit UPU Terendah ke Tertinggi</option>
-                                <option value="name_asc">Nama Program (A - Z)</option>
+                                <option value="riasec_desc">Susun: Keserasian RIASEC + Peluang</option>
+                                <option value="chance_desc">Susun: Peluang Kemasukan Terbaik</option>
+                                <option value="merit_desc">Susun: Merit Tertinggi → Terendah</option>
+                                <option value="merit_asc">Susun: Merit Terendah → Tertinggi</option>
+                                <option value="name_asc">Susun: Nama Program (A–Z)</option>
                             </select>
                         </div>
                     </div>
 
-                    {/* Matched Institution Crest Chips */}
+                    {/* Matched Institution Chips (Thin Scrollbar + Expand Toggle) */}
                     {institutionsWithMeta.length > 0 && (
-                        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-2 border-t border-slate-200/60">
-                            <button
-                                type="button"
-                                onClick={() => setSelectedInst('all')}
-                                className={`shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-extrabold border transition cursor-pointer ${
-                                    selectedInst === 'all'
-                                        ? 'bg-[#18133d] text-amber-300 border-[#18133d] shadow-xs'
-                                        : 'bg-white/85 text-slate-600 border-slate-200 hover:border-indigo-300'
-                                }`}
-                            >
-                                Semua IPTA ({institutionsWithMeta.length})
-                            </button>
+                        <div className="space-y-2.5 pt-3 border-t border-slate-100">
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-400">
+                                    Institusi Sepadan ({institutionsWithMeta.length})
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={() => setExpandAllInstitutions((prev) => !prev)}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-600 hover:text-indigo-700 bg-slate-100 hover:bg-indigo-50 transition cursor-pointer"
+                                >
+                                    <span>{expandAllInstitutions ? 'Mod Jalur' : 'Bentang Semua'}</span>
+                                    {expandAllInstitutions ? (
+                                        <ChevronUp className="w-3.5 h-3.5" />
+                                    ) : (
+                                        <ChevronDown className="w-3.5 h-3.5" />
+                                    )}
+                                </button>
+                            </div>
 
-                            {institutionsWithMeta.map((inst) => {
-                                const active = selectedInst === inst.name;
-                                return (
-                                    <button
-                                        key={inst.name}
-                                        type="button"
-                                        title={inst.name}
-                                        onClick={() => setSelectedInst(active ? 'all' : inst.name)}
-                                        className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-extrabold border transition cursor-pointer ${
-                                            active
-                                                ? 'bg-[#18133d] text-white border-[#18133d] shadow-xs'
-                                                : 'bg-white/90 text-slate-700 border-slate-200 hover:border-indigo-300'
-                                        }`}
-                                    >
-                                        {inst.logo && (
-                                            <img
-                                                src={inst.logo}
-                                                alt={inst.code}
-                                                className="w-4 h-4 rounded-sm bg-white object-contain p-0.5"
-                                            />
-                                        )}
-                                        <span>{inst.code}</span>
-                                        <span
-                                            className={`px-1 rounded text-[10px] tabular-nums ${
-                                                active ? 'bg-white/20 text-amber-300' : 'bg-slate-100 text-slate-500'
+                            <div
+                                className={
+                                    expandAllInstitutions
+                                        ? 'flex flex-wrap items-center gap-2'
+                                        : 'dir-scroll-strip flex items-center gap-2 overflow-x-auto pb-2'
+                                }
+                            >
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedInst('all')}
+                                    className={`shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-extrabold border transition cursor-pointer ${
+                                        selectedInst === 'all'
+                                            ? 'bg-[#18133d] text-amber-300 border-[#18133d] shadow-xs'
+                                            : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300'
+                                    }`}
+                                >
+                                    Semua ({institutionsWithMeta.length})
+                                </button>
+
+                                {institutionsWithMeta.map((inst) => {
+                                    const active = selectedInst === inst.name;
+                                    return (
+                                        <button
+                                            key={inst.name}
+                                            type="button"
+                                            title={inst.name}
+                                            onClick={() => setSelectedInst(active ? 'all' : inst.name)}
+                                            className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold border transition cursor-pointer ${
+                                                active
+                                                    ? 'bg-[#18133d] text-white border-[#18133d] shadow-xs'
+                                                    : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/40'
                                             }`}
                                         >
-                                            {inst.count}
-                                        </span>
-                                    </button>
-                                );
-                            })}
+                                            {inst.logo && (
+                                                <img
+                                                    src={inst.logo}
+                                                    alt={inst.code}
+                                                    className="w-4 h-4 rounded-sm bg-white object-contain p-0.5 shrink-0"
+                                                />
+                                            )}
+                                            <span className="whitespace-nowrap">{inst.code}</span>
+                                            <span
+                                                className={`px-1.5 py-0.5 rounded-md text-[10px] leading-none tabular-nums ${
+                                                    active ? 'bg-white/20 text-amber-300' : 'bg-slate-100 text-slate-500'
+                                                }`}
+                                            >
+                                                {inst.count}
+                                            </span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
                         </div>
                     )}
 
-                    {/* Level + Padanan Penuh + RIASEC Spectrum Chips */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/60">
+                    {/* Level + Padanan Penuh + Colour-Coded RIASEC Spectrum */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
                         <div className="flex flex-wrap items-center gap-1.5">
                             {[
-                                { id: 'all', label: 'Semua Peringkat' },
+                                { id: 'all', label: 'Semua' },
                                 { id: 'Diploma', label: 'Diploma' },
                                 { id: 'Foundation', label: 'Asasi' },
                                 { id: 'Certificate', label: 'Sijil' },
@@ -581,10 +823,10 @@ export default function Result({
                                         key={lvl.id}
                                         type="button"
                                         onClick={() => setSelectedLevel(active && lvl.id !== 'all' ? 'all' : lvl.id)}
-                                        className={`px-2.5 py-1 rounded-xl text-[11px] font-extrabold border transition cursor-pointer ${
+                                        className={`px-3 py-1.5 rounded-xl text-[11px] font-extrabold border transition cursor-pointer ${
                                             active
-                                                ? 'bg-[#18133d] text-white border-[#18133d]'
-                                                : 'bg-white/85 text-slate-700 border-slate-200 hover:border-indigo-300'
+                                                ? 'bg-[#18133d] text-white border-[#18133d] shadow-xs'
+                                                : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'
                                         }`}
                                     >
                                         {lvl.label}
@@ -592,12 +834,12 @@ export default function Result({
                                 );
                             })}
 
-                            <span className="hidden sm:inline-block h-4 w-px bg-slate-200 mx-0.5" />
+                            <span className="hidden sm:inline-block h-4 w-px bg-slate-200 mx-1" />
 
                             <button
                                 type="button"
                                 onClick={() => setSelectedRiasec(selectedRiasec === 'full_match' ? 'all' : 'full_match')}
-                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-extrabold border transition cursor-pointer ${
+                                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold border transition cursor-pointer ${
                                     selectedRiasec === 'full_match'
                                         ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white border-indigo-600 shadow-xs'
                                         : 'bg-violet-50 text-violet-800 border-violet-200 hover:border-violet-400'
@@ -609,16 +851,15 @@ export default function Result({
 
                             {RIASEC_ORDER.map((trait) => {
                                 const meta = RIASEC_META[trait];
+                                const chipTheme = RIASEC_CHIP_THEME[trait] || RIASEC_CHIP_THEME.Conventional;
                                 const active = selectedRiasec === trait;
                                 return (
                                     <button
                                         key={trait}
                                         type="button"
                                         onClick={() => setSelectedRiasec(active ? 'all' : trait)}
-                                        className={`inline-flex items-center gap-1 px-2 py-1 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
-                                            active
-                                                ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                                                : 'bg-white/85 text-slate-600 border-slate-200 hover:border-indigo-300'
+                                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
+                                            active ? chipTheme.active : chipTheme.idle
                                         }`}
                                     >
                                         <span className="font-black">{meta.code}</span>
@@ -628,330 +869,464 @@ export default function Result({
                             })}
                         </div>
 
-                        {(searchQuery || selectedInst !== 'all' || selectedLevel !== 'all' || selectedChance !== 'all' || selectedRiasec !== 'all') && (
+                        {hasActiveFilters && (
                             <button
                                 type="button"
-                                onClick={() => {
-                                    setSearchQuery('');
-                                    setSelectedInst('all');
-                                    setSelectedLevel('all');
-                                    setSelectedChance('all');
-                                    setSelectedRiasec('all');
-                                }}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-extrabold text-rose-600 hover:text-white bg-rose-50 hover:bg-rose-600 border border-rose-200 transition cursor-pointer"
+                                onClick={resetAllFilters}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-[11px] font-extrabold text-rose-600 hover:text-white bg-rose-50 hover:bg-rose-600 border border-rose-200 transition cursor-pointer"
                             >
                                 <RotateCcw className="w-3 h-3" />
                                 <span>Reset</span>
                             </button>
                         )}
                     </div>
-                </div>
+                </section>
 
-                {/* Matched Programmes Section */}
-                <div className="space-y-4">
-                    {/* Compact 1-Line Micro Legend */}
-                    <div className="bg-sky-50/80 rounded-2xl px-4 py-2.5 border border-sky-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <div className="flex items-center gap-2 text-slate-700">
-                            <Info className="w-4 h-4 text-sky-600 shrink-0" />
-                            <span>
-                                Lencana <strong className="text-emerald-700">✓</strong> menandakan dimensi RIASEC sepadan dengan profil anda. Klik <strong>BUTIRAN</strong> untuk syarat khas atau ikon <Scale className="w-3.5 h-3.5 inline text-indigo-600" /> untuk banding.
+                {/* 5. Matched Programmes Section (Paginated: Page 1, Page 2, ...) */}
+                <section id="senarai-padanan" ref={listTopRef} className="space-y-4 scroll-mt-20">
+                    {/* Clean Section Header */}
+                    <div className="bg-white rounded-[24px] px-5 py-4 border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <h2 className="font-display text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">
+                                Program Pengajian IPTA yang Bersesuaian
+                            </h2>
+                            <span className="font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/80 tabular-nums">
+                                {filteredProgrammes.length} program
                             </span>
                         </div>
-                        <Link
-                            href="/directory"
-                            className="inline-flex items-center gap-1 text-xs font-extrabold text-indigo-700 hover:text-indigo-900 shrink-0"
-                        >
-                            <span>Terokai Semua IPTA</span>
-                            <ArrowRight className="w-3.5 h-3.5" />
-                        </Link>
-                    </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                            <h2 className="text-lg md:text-xl font-bold text-slate-800">
-                                Program Pengajian IPTA yang Bersesuaian Dengan Profil Anda:
-                            </h2>
-                            <p className="text-xs text-slate-500">
-                                Menunjukkan {filteredProgrammes.length} daripada {programmes.length} program IPTA yang sepadan.
-                            </p>
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            <Link
+                                href="/directory"
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-800 border border-slate-200 text-xs font-extrabold transition"
+                            >
+                                <span>Semua IPTA</span>
+                                <ArrowRight className="w-3.5 h-3.5" />
+                            </Link>
+                            <button
+                                type="button"
+                                onClick={() => setShortlistOpen(true)}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#18133d] hover:bg-indigo-900 text-amber-300 text-xs font-extrabold shadow-sm transition cursor-pointer"
+                            >
+                                <BookmarkCheck className="w-4 h-4" />
+                                <span>Pilihan UPU ({shortlist.length}/{maxChoices})</span>
+                            </button>
                         </div>
-
-                        <button
-                            type="button"
-                            onClick={() => setShortlistOpen(true)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#18133d] hover:bg-indigo-900 text-amber-300 text-xs font-extrabold shadow-sm transition cursor-pointer"
-                        >
-                            <BookmarkCheck className="w-4 h-4" />
-                            <span>Pilihan UPU ({shortlist.length}/{maxChoices})</span>
-                        </button>
                     </div>
 
-                    {filteredProgrammes && filteredProgrammes.length > 0 ? (
-                        <div className="space-y-3.5">
-                            {filteredProgrammes.map((prog) => {
-                                const chance = prog.admissionChance;
-                                const uniMeta = resolveInstitutionMeta(prog.institution);
-                                const saved = isSaved(prog.id);
+                    {paginatedProgrammes.length > 0 ? (
+                        <>
+                            <div className="space-y-3">
+                                {paginatedProgrammes.map((prog) => {
+                                    const chance = prog.admissionChance;
+                                    const uniMeta = resolveInstitutionMeta(prog.institution);
+                                    const saved = isSaved(prog.id);
+                                    const isCompared = compareIds.includes(prog.id);
+                                    const statusBar = CHANCE_BAR_COLOR[chance.status] || 'bg-indigo-500';
 
-                                return (
-                                    <div
-                                        key={prog.id}
-                                        className={`glossy-course-card rounded-2xl border p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 relative ${chance.cardBorder}`}
-                                    >
-                                        <div className="relative z-10 flex items-start gap-4 flex-1">
-                                            {/* Official Institution Crest */}
-                                            <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200 p-1.5 flex items-center justify-center shadow-xs shrink-0 mt-0.5">
-                                                {uniMeta?.logo ? (
-                                                    <img
-                                                        src={uniMeta.logo}
-                                                        alt={uniMeta.code}
-                                                        loading="lazy"
-                                                        className="max-w-full max-h-full object-contain"
-                                                    />
-                                                ) : (
-                                                    <School className="w-6 h-6 text-indigo-600" />
-                                                )}
-                                            </div>
+                                    return (
+                                        <article
+                                            key={prog.id}
+                                            className={`bg-white rounded-2xl border p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 relative overflow-hidden shadow-xs hover:shadow-md transition-all ${
+                                                isCompared
+                                                    ? 'border-indigo-500 ring-2 ring-indigo-200'
+                                                    : 'border-slate-200/85 hover:border-indigo-300'
+                                            }`}
+                                        >
+                                            {/* Subtle left status accent bar */}
+                                            <span
+                                                aria-hidden="true"
+                                                className={`absolute left-0 top-3 bottom-3 w-1 rounded-r-full ${statusBar}`}
+                                            />
 
-                                            <div className="space-y-1.5 flex-1">
-                                                <div className="flex flex-wrap items-center gap-2">
-                                                    <h3 className="text-base font-black text-slate-900 leading-snug">
-                                                        {formatCourseTitle(prog.name)}
-                                                    </h3>
-                                                </div>
-
-                                                <div className="flex flex-wrap items-center gap-2 text-xs">
-                                                    {prog.code && (
-                                                        <span className="font-mono font-bold text-sky-800 bg-sky-50 px-2.5 py-0.5 rounded-md border border-sky-200">
-                                                            {prog.code}
-                                                        </span>
-                                                    )}
-                                                    <span className="font-semibold text-slate-600">
-                                                        {prog.institution}
-                                                    </span>
-                                                    <span className="text-slate-300">•</span>
-                                                    <span className="font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-100">
-                                                        {prog.level}
-                                                    </span>
-                                                    {prog.notes && prog.notes !== '-' && (
-                                                        <span className="font-medium text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
-                                                            {prog.notes}
-                                                        </span>
+                                            <div className="flex items-start gap-3.5 flex-1 min-w-0 pl-2">
+                                                {/* Official Institution Crest */}
+                                                <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200 p-1.5 flex items-center justify-center shadow-2xs shrink-0 mt-0.5">
+                                                    {uniMeta?.logo ? (
+                                                        <img
+                                                            src={uniMeta.logo}
+                                                            alt={uniMeta.code}
+                                                            loading="lazy"
+                                                            className="max-w-full max-h-full object-contain"
+                                                        />
+                                                    ) : (
+                                                        <School className="w-6 h-6 text-indigo-600" />
                                                     )}
                                                 </div>
 
-                                                {/* RIASEC 2-3 Dimensions Badges */}
-                                                <div className="pt-1">
-                                                    <RiasecBadges programme={prog} showMatchScore />
-                                                </div>
-
-                                                {/* Merit Comparison & Chance Banner */}
-                                                <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                                                    <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-extrabold border ${chance.badgeClass}`}>
-                                                        <span className={`w-2 h-2 rounded-full ${chance.indicatorClass}`} />
-                                                        <span>{chance.shortLabel}</span>
-                                                        {chance.diffFormatted && (
-                                                            <span className="font-mono text-[11px] opacity-90">
-                                                                ({chance.diffFormatted})
+                                                <div className="space-y-1.5 flex-1 min-w-0">
+                                                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                                                        {prog.code && (
+                                                            <span className="font-mono font-black bg-[#18133d] text-amber-300 px-2 py-0.5 rounded-md">
+                                                                {prog.code}
                                                             </span>
                                                         )}
-                                                    </span>
+                                                        <span className="font-extrabold text-indigo-900">
+                                                            {uniMeta?.code || prog.institution}
+                                                        </span>
+                                                        <span className="text-slate-300">•</span>
+                                                        <span className="font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-100">
+                                                            {prog.level}
+                                                        </span>
+                                                        {prog.notes && prog.notes !== '-' && (
+                                                            <span className="font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200/80">
+                                                                {prog.notes}
+                                                            </span>
+                                                        )}
+                                                    </div>
 
-                                                    {prog.merit ? (
-                                                        <span className="text-[11px] text-slate-500 font-medium">
-                                                            Cut-off UPU: <strong className="text-slate-800">{prog.merit}%</strong>
-                                                            {' '}| Merit Anda: <strong className="text-sky-700">{meritScore}%</strong>
+                                                    <h3 className="font-display text-[15px] sm:text-base font-extrabold text-slate-900 leading-snug">
+                                                        {formatCourseTitle(prog.name)}
+                                                    </h3>
+
+                                                    <p className="text-[11.5px] font-medium text-slate-500">
+                                                        {prog.institution}
+                                                    </p>
+
+                                                    {/* RIASEC 2-3 Dimensions Badges */}
+                                                    <div className="pt-0.5">
+                                                        <RiasecBadges programme={prog} showMatchScore />
+                                                    </div>
+
+                                                    {/* Merit Comparison & Chance Banner */}
+                                                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                                                        <span
+                                                            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${chance.badgeClass}`}
+                                                        >
+                                                            <span
+                                                                className={`w-1.5 h-1.5 rounded-full ${chance.indicatorClass}`}
+                                                            />
+                                                            <span>{chance.shortLabel}</span>
+                                                            {chance.diffFormatted && (
+                                                                <span className="font-mono opacity-90">
+                                                                    ({chance.diffFormatted})
+                                                                </span>
+                                                            )}
                                                         </span>
-                                                    ) : (
-                                                        <span className="text-[11px] text-slate-400 italic">
-                                                            Syarat kemasukan berasaskan sesi temu duga / penilaian khas
-                                                        </span>
-                                                    )}
+
+                                                        {prog.merit ? (
+                                                            <span className="text-[11px] text-slate-500 font-medium tabular-nums">
+                                                                Cut-off UPU:{' '}
+                                                                <strong className="text-slate-800">
+                                                                    {prog.merit}%
+                                                                </strong>{' '}
+                                                                <span className="text-slate-300">|</span> Merit Anda:{' '}
+                                                                <strong className="text-emerald-700">
+                                                                    {meritScore}%
+                                                                </strong>
+                                                            </span>
+                                                        ) : (
+                                                            <span className="text-[11px] text-slate-400 italic">
+                                                                Kemasukan berasaskan temu duga / penilaian khas
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                 </div>
                                             </div>
-                                        </div>
 
-                                        {/* Action Buttons: Compare + Save UPU + Details */}
-                                        <div className="relative z-10 flex items-center justify-end gap-2 md:self-center shrink-0">
-                                            <button
-                                                type="button"
-                                                onClick={() => handleToggleCompare(prog.id)}
-                                                title={
-                                                    compareIds.includes(prog.id)
-                                                        ? 'Keluarkan dari perbandingan'
-                                                        : 'Banding sebelah-menyebelah (maks 3)'
-                                                }
-                                                className={`p-2.5 rounded-xl border transition cursor-pointer ${
-                                                    compareIds.includes(prog.id)
-                                                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                                                        : 'bg-white hover:bg-indigo-50 text-slate-500 hover:text-indigo-700 border-slate-200'
-                                                }`}
-                                            >
-                                                <Scale className="w-4 h-4" />
-                                            </button>
+                                            {/* Action Buttons */}
+                                            <div className="flex items-center justify-end gap-2 lg:self-center shrink-0 pl-2 lg:pl-0">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleToggleCompare(prog.id)}
+                                                    title={
+                                                        isCompared
+                                                            ? 'Keluarkan dari perbandingan'
+                                                            : 'Banding sebelah-menyebelah (maks 3)'
+                                                    }
+                                                    className={`p-2.5 rounded-xl border transition cursor-pointer ${
+                                                        isCompared
+                                                            ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                                                            : 'bg-slate-50 hover:bg-indigo-50 text-slate-500 hover:text-indigo-700 border-slate-200'
+                                                    }`}
+                                                >
+                                                    <Scale className="w-4 h-4" />
+                                                </button>
 
-                                            <button
-                                                type="button"
-                                                onClick={() => toggleItem(prog)}
-                                                title={saved ? 'Disimpan dalam Pilihan UPU' : 'Simpan ke Pilihan UPU'}
-                                                className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
-                                                    saved
-                                                        ? 'bg-amber-400 text-slate-950 border-amber-400 shadow-xs'
-                                                        : 'bg-white hover:bg-amber-50 text-slate-700 border-slate-200 hover:border-amber-300'
-                                                }`}
-                                            >
-                                                {saved ? (
-                                                    <>
-                                                        <BookmarkCheck className="w-4 h-4" />
-                                                        <span>Disimpan</span>
-                                                    </>
-                                                ) : (
-                                                    <>
-                                                        <Bookmark className="w-4 h-4" />
-                                                        <span>Simpan UPU</span>
-                                                    </>
-                                                )}
-                                            </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => toggleItem(prog)}
+                                                    title={
+                                                        saved
+                                                            ? 'Disimpan dalam Pilihan UPU'
+                                                            : 'Simpan ke Pilihan UPU'
+                                                    }
+                                                    className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
+                                                        saved
+                                                            ? 'bg-amber-400 text-slate-950 border-amber-400 shadow-xs'
+                                                            : 'bg-slate-50 hover:bg-amber-50 text-slate-700 border-slate-200 hover:border-amber-300'
+                                                    }`}
+                                                >
+                                                    {saved ? (
+                                                        <>
+                                                            <BookmarkCheck className="w-4 h-4" />
+                                                            <span>Disimpan</span>
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <Bookmark className="w-4 h-4" />
+                                                            <span>Simpan UPU</span>
+                                                        </>
+                                                    )}
+                                                </button>
 
-                                            <button
-                                                type="button"
-                                                onClick={() => setSelectedProgramme(prog)}
-                                                className="px-5 py-2.5 bg-[#18133d] hover:bg-indigo-900 text-white font-extrabold text-xs uppercase tracking-wider rounded-xl shadow transition cursor-pointer"
-                                            >
-                                                BUTIRAN
-                                            </button>
-                                        </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setSelectedProgramme(prog)}
+                                                    className="px-4 py-2.5 bg-[#18133d] hover:bg-indigo-900 text-white font-extrabold text-xs uppercase tracking-wider rounded-xl shadow-xs transition cursor-pointer"
+                                                >
+                                                    Butiran
+                                                </button>
+                                            </div>
+                                        </article>
+                                    );
+                                })}
+                            </div>
+
+                            {/* Pagination Controls (Page 1, Page 2, ...) */}
+                            {totalPages > 1 && (
+                                <nav
+                                    aria-label="Navigasi halaman program padanan"
+                                    className="bg-white rounded-2xl px-4 py-3.5 border border-slate-200/80 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3"
+                                >
+                                    <span className="text-xs font-semibold text-slate-500 tabular-nums">
+                                        Halaman <strong className="text-slate-900">{safePage}</strong> daripada{' '}
+                                        <strong className="text-slate-900">{totalPages}</strong>{' '}
+                                        <span className="text-slate-300 mx-1">•</span>
+                                        {showingFrom}–{showingTo} daripada {filteredProgrammes.length} program
+                                    </span>
+
+                                    <div className="flex items-center gap-1.5">
+                                        <button
+                                            type="button"
+                                            onClick={() => goToPage(safePage - 1)}
+                                            disabled={safePage === 1}
+                                            className="p-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-indigo-50 hover:border-indigo-300 disabled:opacity-35 disabled:pointer-events-none transition cursor-pointer"
+                                            aria-label="Halaman sebelumnya"
+                                        >
+                                            <ChevronLeft className="w-4 h-4" />
+                                        </button>
+
+                                        {Array.from({ length: totalPages }, (_, i) => i + 1)
+                                            .filter(
+                                                (page) =>
+                                                    page === 1 ||
+                                                    page === totalPages ||
+                                                    Math.abs(page - safePage) <= 1
+                                            )
+                                            .map((page, idx, arr) => {
+                                                const prevPage = arr[idx - 1];
+                                                const showEllipsis = prevPage && page - prevPage > 1;
+                                                return (
+                                                    <React.Fragment key={page}>
+                                                        {showEllipsis && (
+                                                            <span className="px-1 text-xs text-slate-400 font-bold">
+                                                                &hellip;
+                                                            </span>
+                                                        )}
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => goToPage(page)}
+                                                            aria-current={safePage === page ? 'page' : undefined}
+                                                            className={`min-w-[36px] h-9 px-2.5 rounded-xl text-xs font-extrabold tabular-nums transition cursor-pointer ${
+                                                                safePage === page
+                                                                    ? 'bg-[#18133d] text-amber-300 shadow-sm'
+                                                                    : 'bg-white border border-slate-200 text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/60'
+                                                            }`}
+                                                        >
+                                                            {page}
+                                                        </button>
+                                                    </React.Fragment>
+                                                );
+                                            })}
+
+                                        <button
+                                            type="button"
+                                            onClick={() => goToPage(safePage + 1)}
+                                            disabled={safePage === totalPages}
+                                            className="p-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-indigo-50 hover:border-indigo-300 disabled:opacity-35 disabled:pointer-events-none transition cursor-pointer"
+                                            aria-label="Halaman seterusnya"
+                                        >
+                                            <ChevronRight className="w-4 h-4" />
+                                        </button>
                                     </div>
-                                );
-                            })}
-                        </div>
+                                </nav>
+                            )}
+                        </>
                     ) : (
-                        <div className="bg-white rounded-2xl p-10 text-center border border-slate-200">
-                            <Info className="w-10 h-10 text-slate-300 mx-auto mb-2" />
-                            <p className="text-sm font-bold text-slate-700">
-                                Tiada program padanan ditemui untuk kriteria carian/penapis ini.
+                        <div className="bg-white rounded-[26px] p-12 text-center border border-slate-200/80 shadow-xs space-y-2.5">
+                            <Info className="w-10 h-10 text-slate-300 mx-auto" />
+                            <p className="font-display text-base font-extrabold text-slate-800">
+                                Tiada program padanan ditemui untuk penapis ini
                             </p>
-                            <p className="text-xs text-slate-400 mt-1">
-                                Cuba kurangkan syarat penapis atau gunakan kata kunci lain.
+                            <p className="text-xs text-slate-500 max-w-md mx-auto">
+                                Cuba kurangkan syarat penapis, pilih institusi lain, atau gunakan kata kunci yang berbeza.
                             </p>
                             <button
                                 type="button"
-                                onClick={() => {
-                                    setSearchQuery('');
-                                    setSelectedInst('all');
-                                    setSelectedLevel('all');
-                                    setSelectedChance('all');
-                                    setSelectedRiasec('all');
-                                }}
-                                className="mt-3 px-4 py-2 bg-sky-50 text-sky-700 hover:bg-sky-100 rounded-xl text-xs font-bold transition"
+                                onClick={resetAllFilters}
+                                className="mt-2 inline-flex items-center gap-1.5 px-4 py-2.5 bg-[#18133d] hover:bg-indigo-900 text-white rounded-xl text-xs font-extrabold shadow-xs transition cursor-pointer"
                             >
-                                Tunjukkan Semua Program Padanan
+                                <RotateCcw className="w-3.5 h-3.5" />
+                                <span>Tunjukkan Semua Program Padanan</span>
                             </button>
                         </div>
                     )}
-                </div>
+                </section>
             </div>
 
-            {/* Programme Details Modal matching Figure 3.2.1.4.6 with Chance Explanation */}
+            {/* Programme Details Modal — Cohesive Royal Indigo Header + Crisp Body */}
             <ModalPortal
                 open={Boolean(selectedProgramme)}
                 onClose={() => setSelectedProgramme(null)}
                 ariaLabel={selectedProgramme ? `Butiran Program ${selectedProgramme.name}` : 'Butiran Program'}
             >
                 {selectedProgramme && (
-                    <div className="bg-sky-600 text-white rounded-3xl shadow-2xl max-w-xl w-full p-8 relative animate-scale-up border-4 border-sky-500 max-h-[90vh] overflow-y-auto my-auto">
-                        <button
-                            type="button"
-                            onClick={() => setSelectedProgramme(null)}
-                            className="absolute top-5 right-5 p-2 rounded-full bg-sky-700/60 hover:bg-sky-800 text-white transition cursor-pointer"
-                            aria-label="Tutup butiran program"
+                    <div className="bg-white rounded-[28px] shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-200/90 max-h-[90vh] flex flex-col animate-scale-up my-auto">
+                        {/* Royal Indigo Header */}
+                        <div
+                            className="relative p-6 sm:p-7 text-white shrink-0"
+                            style={{
+                                background:
+                                    'radial-gradient(circle at 12% 20%, rgba(124, 58, 237, 0.45), transparent 52%), radial-gradient(circle at 90% 80%, rgba(168, 85, 247, 0.3), transparent 50%), #18133d',
+                            }}
                         >
-                            <X className="w-5 h-5" />
-                        </button>
-
-                        <div className="flex items-start gap-4 mb-6">
-                            <div className="w-14 h-14 rounded-2xl bg-white p-1.5 flex items-center justify-center shadow-md shrink-0">
-                                {resolveInstitutionMeta(selectedProgramme.institution)?.logo ? (
-                                    <img
-                                        src={resolveInstitutionMeta(selectedProgramme.institution).logo}
-                                        alt={selectedProgramme.institution}
-                                        className="max-w-full max-h-full object-contain"
-                                    />
-                                ) : (
-                                    <School className="w-7 h-7 text-sky-600" />
-                                )}
-                            </div>
-                            <div>
-                                <span className="text-xs font-bold uppercase tracking-wider text-sky-200">
-                                    {selectedProgramme.institution} • {selectedProgramme.level}
-                                    {selectedProgramme.code && ` • ${selectedProgramme.code}`}
-                                </span>
-                                <h2 className="text-xl font-black mt-0.5 leading-snug">
-                                    {formatCourseTitle(selectedProgramme.name)}
-                                </h2>
-                            </div>
-                        </div>
-
-                        {/* RIASEC Compatibility Breakdown */}
-                        <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/20 mb-4 space-y-2">
-                            <span className="text-xs font-extrabold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
-                                <Compass className="w-3.5 h-3.5" />
-                                PADANAN DIMENSI RIASEC PROGRAM
-                            </span>
-                            <RiasecBadges programme={selectedProgramme} showMatchScore dark />
-                        </div>
-
-                        {/* Admission Chance Breakdown Box */}
-                        {selectedProgramme.admissionChance && (
-                            <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/20 mb-4 space-y-2">
-                                <div className="flex items-center justify-between">
-                                    <span className="text-xs font-extrabold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
-                                        <Sparkles className="w-3.5 h-3.5" />
-                                        ANALISIS KELAYAKAN MERIT UPU
-                                    </span>
-                                    <span className={`text-[11px] font-black px-2.5 py-0.5 rounded-full ${selectedProgramme.admissionChance.badgeClass}`}>
-                                        {selectedProgramme.admissionChance.label}
-                                    </span>
-                                </div>
-                                <p className="text-xs text-sky-100 leading-relaxed">
-                                    {selectedProgramme.admissionChance.description}
-                                </p>
-                                {selectedProgramme.merit && (
-                                    <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
-                                        <div className="bg-sky-800/40 p-2.5 rounded-xl">
-                                            <span className="text-sky-200 block text-[10px]">Markah Merit SPM Anda</span>
-                                            <strong className="text-base text-amber-300">{meritScore}%</strong>
-                                        </div>
-                                        <div className="bg-sky-800/40 p-2.5 rounded-xl">
-                                            <span className="text-sky-200 block text-[10px]">Purata Cut-Off UPU</span>
-                                            <strong className="text-base text-white">{selectedProgramme.merit}%</strong>
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-                        )}
-
-                        {/* SYARAT KEMASUKAN per Figure 3.2.1.4.6 */}
-                        <div className="bg-sky-700/50 backdrop-blur-sm rounded-2xl p-6 border border-sky-400/40 space-y-4">
-                            <div className="flex items-center gap-2 text-amber-300 font-extrabold text-sm tracking-wider uppercase">
-                                <FileText className="w-4 h-4" />
-                                <span>SYARAT KEMASUKAN (SPM)</span>
-                            </div>
-
-                            <div className="text-xs text-sky-50 leading-relaxed font-medium whitespace-pre-line bg-sky-800/40 p-4 rounded-xl border border-sky-500/30">
-                                {selectedProgramme.entry_requirement ||
-                                    'Lulus SPM dengan minimum 3 kepujian termasuk subjek yang berkaitan.'}
-                            </div>
-                        </div>
-
-                        <div className="mt-6 flex justify-end">
                             <button
                                 type="button"
                                 onClick={() => setSelectedProgramme(null)}
-                                className="px-6 py-2.5 bg-white text-sky-800 font-extrabold text-xs uppercase tracking-wider rounded-xl shadow hover:bg-sky-50 transition cursor-pointer"
+                                className="absolute top-5 right-5 p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition cursor-pointer"
+                                aria-label="Tutup butiran program"
                             >
-                                TUTUP
+                                <X className="w-4 h-4" />
                             </button>
+
+                            <div className="flex items-start gap-4 pr-10">
+                                <div className="w-14 h-14 rounded-2xl bg-white p-1.5 flex items-center justify-center shadow-lg shrink-0">
+                                    {resolveInstitutionMeta(selectedProgramme.institution)?.logo ? (
+                                        <img
+                                            src={resolveInstitutionMeta(selectedProgramme.institution).logo}
+                                            alt={selectedProgramme.institution}
+                                            className="max-w-full max-h-full object-contain"
+                                        />
+                                    ) : (
+                                        <School className="w-7 h-7 text-indigo-700" />
+                                    )}
+                                </div>
+                                <div className="space-y-1.5 min-w-0">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                        {selectedProgramme.code && (
+                                            <span className="font-mono text-[11px] font-black px-2 py-0.5 rounded-md bg-amber-400 text-slate-950">
+                                                {selectedProgramme.code}
+                                            </span>
+                                        )}
+                                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-white/12 text-purple-100 border border-white/15">
+                                            {selectedProgramme.level}
+                                        </span>
+                                    </div>
+                                    <h2 className="font-display text-lg sm:text-xl font-extrabold leading-snug text-white">
+                                        {formatCourseTitle(selectedProgramme.name)}
+                                    </h2>
+                                    <p className="text-xs font-semibold text-indigo-200/90">
+                                        {selectedProgramme.institution}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Crisp Scrollable Body */}
+                        <div className="p-6 sm:p-7 overflow-y-auto space-y-5">
+                            {/* RIASEC Compatibility Breakdown */}
+                            <div className="space-y-2">
+                                <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                                    <Compass className="w-3.5 h-3.5 text-indigo-600" />
+                                    Padanan Dimensi RIASEC Program
+                                </span>
+                                <RiasecBadges programme={selectedProgramme} showMatchScore />
+                            </div>
+
+                            {/* Admission Chance Breakdown Box */}
+                            {selectedProgramme.admissionChance && (
+                                <div className="glossy-merit-well rounded-2xl p-4 border border-slate-200/80 space-y-3">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                                            <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+                                            Analisis Kelayakan Merit UPU
+                                        </span>
+                                        <span
+                                            className={`text-[11px] font-extrabold px-2.5 py-0.5 rounded-full border ${selectedProgramme.admissionChance.badgeClass}`}
+                                        >
+                                            {selectedProgramme.admissionChance.label}
+                                        </span>
+                                    </div>
+                                    <p className="text-xs text-slate-600 leading-relaxed">
+                                        {selectedProgramme.admissionChance.description}
+                                    </p>
+                                    {selectedProgramme.merit && (
+                                        <div className="grid grid-cols-2 gap-2.5 pt-1 text-xs">
+                                            <div className="bg-white p-3 rounded-xl border border-slate-200/80">
+                                                <span className="text-slate-400 block text-[10px] font-bold uppercase">
+                                                    Markah Merit SPM Anda
+                                                </span>
+                                                <strong className="font-display text-lg text-emerald-700 tabular-nums">
+                                                    {meritScore}%
+                                                </strong>
+                                            </div>
+                                            <div className="bg-white p-3 rounded-xl border border-slate-200/80">
+                                                <span className="text-slate-400 block text-[10px] font-bold uppercase">
+                                                    Purata Cut-Off UPU
+                                                </span>
+                                                <strong className="font-display text-lg text-slate-900 tabular-nums">
+                                                    {selectedProgramme.merit}%
+                                                </strong>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+
+                            {/* Entry Requirements */}
+                            <div className="space-y-2">
+                                <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                                    <FileText className="w-3.5 h-3.5 text-indigo-600" />
+                                    <span>Syarat Kemasukan (SPM)</span>
+                                </div>
+
+                                <div className="text-xs text-slate-700 leading-relaxed font-medium whitespace-pre-line bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
+                                    {selectedProgramme.entry_requirement ||
+                                        'Lulus SPM dengan minimum 3 kepujian termasuk subjek yang berkaitan.'}
+                                </div>
+                            </div>
+
+                            <div className="pt-2 flex flex-wrap items-center justify-end gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => toggleItem(selectedProgramme)}
+                                    className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
+                                        isSaved(selectedProgramme.id)
+                                            ? 'bg-amber-400 text-slate-950 border-amber-400'
+                                            : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border-indigo-200'
+                                    }`}
+                                >
+                                    {isSaved(selectedProgramme.id) ? (
+                                        <>
+                                            <BookmarkCheck className="w-3.5 h-3.5" />
+                                            <span>Disimpan</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Bookmark className="w-3.5 h-3.5" />
+                                            <span>Simpan Pilihan UPU</span>
+                                        </>
+                                    )}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedProgramme(null)}
+                                    className="px-5 py-2.5 bg-[#18133d] hover:bg-indigo-900 text-white font-extrabold text-xs uppercase tracking-wider rounded-xl shadow-sm transition cursor-pointer"
+                                >
+                                    Tutup
+                                </button>
+                            </div>
                         </div>
                     </div>
                 )}

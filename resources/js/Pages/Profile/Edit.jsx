@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Head, useForm, Link } from '@inertiajs/react';
 import UserLayout from '@/Layouts/UserLayout';
-import { Plus, Eye, EyeOff, Save, ArrowLeft, AlertCircle } from 'lucide-react';
+import UserAvatar from '@/Components/UserAvatar';
+import { Plus, Eye, EyeOff, Save, ArrowLeft, AlertCircle, ShieldCheck } from 'lucide-react';
 
 export default function Edit({ user }) {
     const { data, setData, post, processing, errors, reset } = useForm({
@@ -90,17 +91,16 @@ export default function Edit({ user }) {
                                 MUAT NAIK FOTO PROFIL
                             </label>
                             <label className="cursor-pointer group relative w-24 h-24 rounded-full border-2 border-dashed border-slate-300 hover:border-sky-500 bg-slate-50 flex items-center justify-center overflow-hidden transition">
-                                {avatarPreview ? (
-                                    <img
-                                        src={avatarPreview}
-                                        alt="Pratonton"
-                                        className="w-full h-full object-cover"
-                                    />
-                                ) : (
-                                    <div className="flex flex-col items-center justify-center text-slate-400 group-hover:text-sky-600">
-                                        <Plus className="w-8 h-8" />
-                                    </div>
-                                )}
+                                <UserAvatar
+                                    src={avatarPreview}
+                                    name={data.name}
+                                    className="w-full h-full object-cover"
+                                    fallbackContent={
+                                        <div className="flex flex-col items-center justify-center text-slate-400 group-hover:text-sky-600">
+                                            <Plus className="w-8 h-8" />
+                                        </div>
+                                    }
+                                />
                                 <input
                                     type="file"
                                     accept="image/png, image/jpeg, image/jpg"
@@ -121,6 +121,17 @@ export default function Edit({ user }) {
                             Tukar Kata Laluan (Pilihan)
                         </h3>
 
+                        {user.auth_provider === 'google' ? (
+                            <div className="flex items-start gap-3 p-4 rounded-2xl bg-indigo-50/80 border border-indigo-200/80 text-xs sm:text-sm text-indigo-900">
+                                <ShieldCheck className="w-5 h-5 text-indigo-600 shrink-0 mt-0.5" />
+                                <div className="space-y-1">
+                                    <p className="font-bold">Akaun Dipautkan dengan Google</p>
+                                    <p className="text-indigo-800/85 leading-relaxed">
+                                        Anda log masuk menggunakan Akaun Google. Kata laluan diurus terus melalui tetapan keselamatan Akaun Google anda, bukan di sini.
+                                    </p>
+                                </div>
+                            </div>
+                        ) : (
                         <div className="space-y-4 max-w-lg">
                             {/* Current Password */}
                             <div>
@@ -157,7 +168,7 @@ export default function Edit({ user }) {
                                             value={data.new_password}
                                             onChange={(e) => setData('new_password', e.target.value)}
                                             className="w-full px-4 py-2.5 pr-10 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 focus:border-sky-500 text-sm"
-                                            placeholder="Min. 6 aksara"
+                                            placeholder="Min. 8 aksara (huruf & nombor)"
                                         />
                                         <button
                                             type="button"
@@ -192,6 +203,7 @@ export default function Edit({ user }) {
                                 </div>
                             </div>
                         </div>
+                        )}
                     </div>
 
                     {/* Save Button */}

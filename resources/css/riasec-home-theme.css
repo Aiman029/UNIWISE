@@ -27,13 +27,25 @@
     color: #18133d;
 }
 
-/* 1. Hero — Deep Indigo & Purple Glow Matching "Hala Tuju Jelas" (No Yellow) */
+/* 1. Hero — Full-Viewport Deep Indigo Matching Landing Page Hero */
 .rx-hero {
+    min-height: calc(100vh - 68px);
+    min-height: calc(100dvh - 68px);
+    display: flex;
+    align-items: center;
+    padding: clamp(28px, 4.5vh, 56px) 0;
     background:
         radial-gradient(circle at 12% 18%, rgba(124, 58, 237, 0.45), transparent 45%),
         radial-gradient(circle at 88% 82%, rgba(124, 58, 237, 0.28), transparent 48%),
         #18133d;
     border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+@media (min-width: 961px) {
+    .rx-hero-layout {
+        grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.82fr);
+        gap: clamp(32px, 4vw, 56px);
+    }
 }
 
 .rx-hero-grid-bg {
@@ -60,9 +72,11 @@
 
 .rx-hero-headline {
     color: #ffffff;
+    font-size: clamp(38px, min(5.4vw, 9vh), 82px);
     font-weight: 800;
     letter-spacing: -0.035em;
     line-height: 1.02;
+    margin: 0 0 clamp(18px, 2.8vh, 26px);
 }
 
 .rx-word-outline {
@@ -95,6 +109,9 @@
 
 .rx-hero-sub {
     color: rgba(255, 255, 255, 0.78);
+    font-size: clamp(15px, min(1.2vw, 2.2vh), 17.5px);
+    line-height: 1.65;
+    margin: 0 0 clamp(22px, 3.4vh, 32px);
 }
 
 .rx-hero-sub strong {
@@ -103,6 +120,8 @@
 
 .rx-cta-primary,
 .rx-cta-secondary {
+    min-height: 52px;
+    padding: 13px 26px;
     border-radius: 999px;
     font-family: var(--rx-font-body);
     font-weight: 700;
@@ -145,6 +164,8 @@
 }
 
 .rx-hero-art-frame {
+    max-width: min(540px, 64vh);
+    width: 100%;
     border-radius: 24px;
     overflow: hidden;
     border: 1px solid rgba(255, 255, 255, 0.16);

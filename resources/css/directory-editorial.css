@@ -1,0 +1,205 @@
+/* ==========================================================================
+   UniWise — Halaman Direktori Kursus (Editorial Theme)
+   Strictly scoped under .dir-page so dashboard/auth styles stay untouched.
+   Matches Home, /about, and /kenali-riasec (#18133d, #7c3aed, #f59e0b, #faf8ff).
+   ========================================================================== */
+
+.dir-page {
+    --dir-indigo: #18133d;
+    --dir-indigo-mid: #2c226b;
+    --dir-purple: #7c3aed;
+    --dir-purple-soft: #ede9fe;
+    --dir-amber: #f59e0b;
+    --dir-amber-bright: #fbbf24;
+    --dir-canvas: #faf8ff;
+    --dir-surface: #ffffff;
+    --dir-ink: #18133d;
+    --dir-ink-muted: #524b73;
+    --dir-border: rgba(44, 34, 107, 0.12);
+
+    --dir-font-display: 'Outfit', sans-serif;
+    --dir-font-body: 'Plus Jakarta Sans', sans-serif;
+    --dir-font-mono: 'IBM Plex Mono', monospace;
+
+    background-color: var(--dir-canvas);
+    color: var(--dir-ink);
+    font-family: var(--dir-font-body);
+    position: relative;
+    overflow-x: clip;
+    padding-bottom: 5rem;
+}
+
+.dir-container {
+    width: 100%;
+    max-width: 1240px;
+    margin-inline: auto;
+    padding-inline: clamp(16px, 3vw, 28px);
+}
+
+/* Full-bleed editorial hero band (for public LandingLayout view) */
+.dir-hero {
+    position: relative;
+    overflow: hidden;
+    background:
+        radial-gradient(ellipse 68% 90% at 88% 8%, rgba(124, 58, 237, 0.42), transparent 56%),
+        radial-gradient(ellipse 55% 75% at 8% 95%, rgba(168, 85, 247, 0.26), transparent 55%),
+        radial-gradient(ellipse 50% 60% at 52% 0%, rgba(139, 92, 246, 0.2), transparent 60%),
+        linear-gradient(155deg, #120d2e 0%, #18133d 48%, #211955 100%);
+    color: #ffffff;
+    padding-block: clamp(44px, 6vw, 72px) clamp(64px, 8vw, 96px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.dir-hero-grid {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+    background-size: 56px 56px;
+    mask-image: radial-gradient(ellipse 90% 85% at 50% 40%, #000 35%, transparent 100%);
+    -webkit-mask-image: radial-gradient(ellipse 90% 85% at 50% 40%, #000 35%, transparent 100%);
+}
+
+.dir-hero-title {
+    font-family: var(--dir-font-display);
+    font-weight: 900;
+    font-size: clamp(32px, 4.6vw, 56px);
+    line-height: 1.04;
+    letter-spacing: -0.035em;
+    color: #ffffff;
+}
+
+.dir-hero-accent {
+    font-style: italic;
+    background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 55%, #fb923c 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    padding-right: 0.08em;
+}
+
+.dir-hero-sub {
+    color: rgba(255, 255, 255, 0.8);
+    font-size: clamp(14.5px, 1.15vw, 16.5px);
+    line-height: 1.65;
+    max-width: 58ch;
+}
+
+/* Stat card cluster inside the editorial hero */
+.dir-hero-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.dir-stat-tile {
+    position: relative;
+    overflow: hidden;
+    border-radius: 20px;
+    padding: 16px 18px;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.dir-stat-tile::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.09) 0%, transparent 45%);
+}
+
+.dir-stat-label {
+    font-family: var(--dir-font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(226, 232, 240, 0.72);
+    display: block;
+}
+
+.dir-stat-value {
+    font-family: var(--dir-font-display);
+    font-weight: 800;
+    font-size: clamp(22px, 2.4vw, 30px);
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    margin-top: 4px;
+    display: block;
+}
+
+/* Overlap content deck neatly onto bottom of the hero */
+.dir-body-overlap {
+    position: relative;
+    z-index: 10;
+    margin-top: clamp(-40px, -4vw, -52px);
+}
+
+/* Clean custom thin scrollbar for the institution strip */
+.dir-scroll-strip {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(99, 102, 241, 0.28) transparent;
+}
+
+.dir-scroll-strip::-webkit-scrollbar {
+    height: 6px;
+}
+
+.dir-scroll-strip::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.dir-scroll-strip::-webkit-scrollbar-thumb {
+    background: rgba(99, 102, 241, 0.28);
+    border-radius: 999px;
+}
+
+.dir-scroll-strip::-webkit-scrollbar-thumb:hover {
+    background: rgba(99, 102, 241, 0.45);
+}
+
+/* Bottom editorial CTA band (for guests) */
+.dir-cta-band {
+    position: relative;
+    overflow: hidden;
+    border-radius: 30px;
+    background:
+        radial-gradient(circle at 10% 15%, rgba(124, 58, 237, 0.48), transparent 48%),
+        radial-gradient(circle at 92% 90%, rgba(168, 85, 247, 0.36), transparent 50%),
+        #18133d;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 24px 60px -20px rgba(24, 19, 61, 0.42);
+}
+
+.dir-cta-band::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+    background-size: 48px 48px;
+}
+
+/* Scope fix: ensure Tailwind border/shadow colors inside LandingLayout stay crisp */
+.uw-landing .dir-page a.dir-action-link {
+    color: inherit;
+}
+
+@media (max-width: 640px) {
+    .dir-hero-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .dir-stat-tile {
+        padding: 13px 14px;
+    }
+}

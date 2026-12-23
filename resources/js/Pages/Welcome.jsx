@@ -482,9 +482,6 @@ export default function Welcome() {
 
                         <div className="uw-hero-stage-container">
                             <div className="uw-hero-inner" ref={heroInnerRef}>
-                                <span className="uw-eyebrow uw-hero-eyebrow">
-                                    00 / Bimbingan Halatuju Lepasan SPM
-                                </span>
                                 <h1 className="uw-display-title uw-hero-title">
                                     Pilih Kursus IPTA yang{' '}
                                     <span className="uw-hero-amber-italic">Tepat</span> untuk Masa Depan.
@@ -573,7 +570,6 @@ export default function Welcome() {
                 <div className="uw-container">
                     <div className="uw-section-head">
                         <div>
-                            <span className="uw-eyebrow">01 / Kenapa UniWise</span>
                             <h2 className="uw-display-title uw-section-title xl">
                                 Pendekatan <span className="uw-accent-italic">UniWise</span>
                             </h2>
@@ -662,7 +658,6 @@ export default function Welcome() {
                             {/* Top Bar: Title & Phase Tabs */}
                             <div className="uw-laluan-top-bar">
                                 <div>
-                                    <span className="uw-eyebrow">02 / Laluan Selepas SPM</span>
                                     <h2 className="uw-display-title uw-laluan-stage-title">
                                         Terokai <span className="uw-accent-italic">Laluan</span>
                                     </h2>
@@ -817,9 +812,6 @@ export default function Welcome() {
             <section className="uw-hala" id="hala-tuju">
                 <div className="uw-container uw-hala-grid">
                     <div>
-                        <span className="uw-eyebrow" style={{ color: '#fcd34d' }}>
-                            03 / Cara Ia Berfungsi
-                        </span>
                         <h2 className="uw-hala-title">
                             Hala Tuju <span>Jelas.</span>
                         </h2>
