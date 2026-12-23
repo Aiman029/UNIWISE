@@ -21,7 +21,6 @@ import {
 } from 'lucide-react';
 import { PageSkeleton } from '@/Components/Skeleton';
 import HelpGuideDrawer from '@/Components/HelpGuideDrawer';
-import ChatbotDrawer from '@/Components/ChatbotDrawer';
 import FlashToast from '@/Components/FlashToast';
 import UserAvatar from '@/Components/UserAvatar';
 import { logoutFirebase } from '@/lib/firebase';
@@ -32,7 +31,6 @@ export default function UserLayout({ children, activePage = 'dashboard' }) {
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [profileDrawerOpen, setProfileDrawerOpen] = useState(false);
     const [helpDrawerOpen, setHelpDrawerOpen] = useState(false);
-    const [chatDrawerOpen, setChatDrawerOpen] = useState(false);
     const [isPageLoading, setIsPageLoading] = useState(false);
     const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
         if (typeof window === 'undefined') return false;
@@ -62,7 +60,6 @@ export default function UserLayout({ children, activePage = 'dashboard' }) {
                 setProfileDrawerOpen(false);
                 setMobileMenuOpen(false);
                 setHelpDrawerOpen(false);
-                setChatDrawerOpen(false);
             }
         };
         window.addEventListener('keydown', handleKeyDown);
@@ -166,20 +163,8 @@ export default function UserLayout({ children, activePage = 'dashboard' }) {
                     </Link>
                 </div>
 
-                {/* Right Side Header Items: AI Assistant + Help Button + Profile Pill or Guest Buttons */}
+                {/* Right Side Header Items: Help Button + Profile Pill or Guest Buttons */}
                 <div className="flex items-center gap-2 sm:gap-3">
-                    {user && (
-                        <button
-                            type="button"
-                            onClick={() => setChatDrawerOpen(true)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-[#18133d] to-violet-700 hover:from-indigo-950 hover:to-violet-600 text-white border border-violet-500/40 text-xs font-extrabold transition active:scale-95 cursor-pointer shadow-xs"
-                            title="Buka Pembantu Kerjaya AI"
-                        >
-                            <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                            <span className="hidden sm:inline">Tanya AI</span>
-                        </button>
-                    )}
-
                     <button
                         type="button"
                         onClick={() => setHelpDrawerOpen(true)}
@@ -500,11 +485,6 @@ export default function UserLayout({ children, activePage = 'dashboard' }) {
             </div>
             {/* Global Help & FAQ Drawer */}
             <HelpGuideDrawer open={helpDrawerOpen} onClose={() => setHelpDrawerOpen(false)} />
-
-            {/* Ephemeral AI Career Guidance Chatbot Drawer (Authenticated Users Only) */}
-            {user && (
-                <ChatbotDrawer open={chatDrawerOpen} onClose={() => setChatDrawerOpen(false)} />
-            )}
         </div>
     );
 }
