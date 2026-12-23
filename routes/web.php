@@ -74,6 +74,12 @@ Route::middleware(['auth', 'active'])->group(function () {
     // Recommendation History
     Route::get('history', [\App\Http\Controllers\HistoryController::class, 'index'])->name('history.index');
     Route::get('history/{sessionId}', [\App\Http\Controllers\HistoryController::class, 'show'])->name('history.show');
+
+    // Ephemeral Career Guidance Chatbot (Ollama + Read-Only Tool Calling)
+    Route::get('chatbot/status', [\App\Http\Controllers\ChatbotController::class, 'status'])->name('chatbot.status');
+    Route::post('chatbot/message', [\App\Http\Controllers\ChatbotController::class, 'message'])
+        ->middleware('throttle:chatbot')
+        ->name('chatbot.message');
 });
 
 // Admin-only routes

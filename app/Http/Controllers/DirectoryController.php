@@ -6,6 +6,7 @@ use App\Models\Programme;
 use App\Models\Recommendation;
 use App\Models\SpmResult;
 use App\Models\University;
+use App\Services\AdmissionChanceService;
 use App\Services\MeritCalculator;
 use App\Services\RiasecMatcher;
 use Illuminate\Http\JsonResponse;
@@ -135,7 +136,7 @@ class DirectoryController extends Controller
             }
 
             $chanceMeta = $effectiveMerit !== null
-                ? $this->evaluateAdmissionChance($effectiveMerit, $item['merit'], $item['notes'])
+                ? AdmissionChanceService::evaluate($effectiveMerit, $item['merit'], $item['notes'])
                 : null;
 
             $item['uni_code'] = $uniCodeByName[strtolower(trim((string) $item['institution']))] ?? '';
@@ -400,35 +401,5 @@ class DirectoryController extends Controller
             'code' => $programme->code,
             'entry_requirement' => $programme->entry_requirement,
         ]);
-    }
-
-    /**
-     * Lightweight server-side admission chance classifier mirroring resources/js/Utils/admissionChance.js
-     * so server-side sorting & filtering stay 100% consistent with the frontend gauge.
-     *
-     * @return array{status: string, priority: int, scoreDiff: float|null}
-     */
-    private function evaluateAdmissionChance(float $studentMerit, $progMerit, ?string $notes = null): array
-    {
-        $isInterview = $notes && stripos($notes, 'temuduga') !== false;
-
-        if ($progMerit === null || (float) $progMerit <= 0) {
-            return [
-                'status' => $isInterview ? 'temuduga' : 'terbuka',
-                'priority' => $isInterview ? 3 : 2,
-                'scoreDiff' => null,
-            ];
-        }
-
-        $diff = round($studentMerit - (float) $progMerit, 2);
-
-        if ($diff >= 0) {
-            return ['status' => 'tinggi', 'priority' => 1, 'scoreDiff' => $diff];
-        }
-        if ($diff >= -6) {
-            return ['status' => 'sederhana', 'priority' => 2, 'scoreDiff' => $diff];
-        }
-
-        return ['status' => 'sasaran', 'priority' => 3, 'scoreDiff' => $diff];
     }
 }

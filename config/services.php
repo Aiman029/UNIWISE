@@ -39,4 +39,12 @@ return [
         'project_id' => env('FIREBASE_PROJECT_ID', 'uniwise-b2b50'),
     ],
 
+    'ollama' => [
+        'enabled' => filter_var(env('OLLAMA_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'base_url' => env('OLLAMA_BASE_URL', 'http://127.0.0.1:11434'),
+        'model' => env('OLLAMA_MODEL', 'uniwise-assistant'),
+        'timeout' => (int) env('OLLAMA_TIMEOUT', 60),
+        'max_tool_rounds' => (int) env('OLLAMA_MAX_TOOL_ROUNDS', 3),
+    ],
+
 ];

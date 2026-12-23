@@ -49,5 +49,15 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('student-write', function (Request $request) {
             return Limit::perMinute(15)->by('student-write:' . ($request->user()?->id ?? $request->ip()));
         });
+
+        // Protect local LLM chatbot endpoint from rapid bursts (12 req/min + 120/day per user)
+        RateLimiter::for('chatbot', function (Request $request) {
+            $key = 'chatbot:' . ($request->user()?->id ?? $request->ip());
+
+            return [
+                Limit::perMinute(12)->by($key),
+                Limit::perDay(120)->by($key . ':day'),
+            ];
+        });
     }
 }
