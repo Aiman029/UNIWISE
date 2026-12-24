@@ -22,6 +22,8 @@ export default function RecommendationRuleIndex({ rules, programmes = [], filter
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
     const [selectedRule, setSelectedRule] = useState(null);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [formErrors, setFormErrors] = useState({});
 
     // Form state
     const [formData, setFormData] = useState({
@@ -49,6 +51,7 @@ export default function RecommendationRuleIndex({ rules, programmes = [], filter
     };
 
     const openAddModal = () => {
+        setFormErrors({});
         setFormData({
             riasec_type: 'Realistic',
             programme_id: programmes[0]?.id || '',
@@ -59,13 +62,22 @@ export default function RecommendationRuleIndex({ rules, programmes = [], filter
 
     const submitAdd = (e) => {
         e.preventDefault();
+        if (isSubmitting) return;
+        setIsSubmitting(true);
+        setFormErrors({});
         router.post('/admin/recommendation-rules', formData, {
-            onSuccess: () => setIsAddModalOpen(false),
+            onSuccess: () => {
+                setIsAddModalOpen(false);
+                setFormErrors({});
+            },
+            onError: (errs) => setFormErrors(errs || {}),
+            onFinish: () => setIsSubmitting(false),
         });
     };
 
     const openEditModal = (rule) => {
         setSelectedRule(rule);
+        setFormErrors({});
         setFormData({
             riasec_type: rule.riasec_type,
             programme_id: rule.programme_id,
@@ -76,20 +88,36 @@ export default function RecommendationRuleIndex({ rules, programmes = [], filter
 
     const submitEdit = (e) => {
         e.preventDefault();
+        if (isSubmitting || !selectedRule) return;
+        setIsSubmitting(true);
+        setFormErrors({});
         router.put(`/admin/recommendation-rules/${selectedRule.id}`, formData, {
-            onSuccess: () => setIsEditModalOpen(false),
+            onSuccess: () => {
+                setIsEditModalOpen(false);
+                setFormErrors({});
+            },
+            onError: (errs) => setFormErrors(errs || {}),
+            onFinish: () => setIsSubmitting(false),
         });
     };
 
     const openDeleteModal = (rule) => {
         setSelectedRule(rule);
+        setFormErrors({});
         setIsDeleteModalOpen(true);
     };
 
     const confirmDelete = () => {
-        if (!selectedRule) return;
+        if (isSubmitting || !selectedRule) return;
+        setIsSubmitting(true);
+        setFormErrors({});
         router.delete(`/admin/recommendation-rules/${selectedRule.id}`, {
-            onSuccess: () => setIsDeleteModalOpen(false),
+            onSuccess: () => {
+                setIsDeleteModalOpen(false);
+                setFormErrors({});
+            },
+            onError: (errs) => setFormErrors(errs || {}),
+            onFinish: () => setIsSubmitting(false),
         });
     };
 
@@ -260,7 +288,6 @@ export default function RecommendationRuleIndex({ rules, programmes = [], filter
                                         key={idx}
                                         disabled={!link.url}
                                         onClick={() => link.url && router.get(link.url)}
-                                        dangerouslySetInnerHTML={{ __html: link.label }}
                                         className={`px-3 py-1 rounded-lg font-bold text-xs ${
                                             link.active
                                                 ? 'bg-sky-600 text-white'
@@ -268,7 +295,9 @@ export default function RecommendationRuleIndex({ rules, programmes = [], filter
                                                 ? 'bg-slate-100 hover:bg-slate-200 text-slate-700'
                                                 : 'text-slate-300 cursor-not-allowed'
                                         }`}
-                                    />
+                                    >
+                                        {String(link.label).replace(/&laquo;/g, '«').replace(/&raquo;/g, '»')}
+                                    </button>
                                 ))}
                             </div>
                         </div>
@@ -303,6 +332,14 @@ export default function RecommendationRuleIndex({ rules, programmes = [], filter
                         </div>
 
                         <form onSubmit={submitAdd} className="space-y-4 text-xs font-semibold">
+                            {Object.keys(formErrors).length > 0 && (
+                                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs space-y-1">
+                                    {Object.values(formErrors).map((msg, i) => (
+                                        <p key={i}>{msg}</p>
+                                    ))}
+                                </div>
+                            )}
+
                             <div>
                                 <label className="block text-slate-700 mb-1">Dimensi RIASEC</label>
                                 <select
@@ -352,16 +389,18 @@ export default function RecommendationRuleIndex({ rules, programmes = [], filter
                             <div className="pt-3 flex gap-2">
                                 <button
                                     type="button"
+                                    disabled={isSubmitting}
                                     onClick={() => setIsAddModalOpen(false)}
-                                    className="w-1/2 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition uppercase"
+                                    className="w-1/2 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition uppercase disabled:opacity-50"
                                 >
                                     BATAL
                                 </button>
                                 <button
                                     type="submit"
-                                    className="w-1/2 py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl shadow-md transition uppercase tracking-wider"
+                                    disabled={isSubmitting}
+                                    className="w-1/2 py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl shadow-md transition uppercase tracking-wider disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
-                                    TAMBAH PERATURAN
+                                    {isSubmitting ? 'MENYIMPAN...' : 'TAMBAH PERATURAN'}
                                 </button>
                             </div>
                         </form>
@@ -396,6 +435,14 @@ export default function RecommendationRuleIndex({ rules, programmes = [], filter
                         </div>
 
                         <form onSubmit={submitEdit} className="space-y-4 text-xs font-semibold">
+                            {Object.keys(formErrors).length > 0 && (
+                                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs space-y-1">
+                                    {Object.values(formErrors).map((msg, i) => (
+                                        <p key={i}>{msg}</p>
+                                    ))}
+                                </div>
+                            )}
+
                             <div>
                                 <label className="block text-slate-700 mb-1">Dimensi RIASEC</label>
                                 <select
@@ -445,16 +492,18 @@ export default function RecommendationRuleIndex({ rules, programmes = [], filter
                             <div className="pt-3 flex gap-2">
                                 <button
                                     type="button"
+                                    disabled={isSubmitting}
                                     onClick={() => setIsEditModalOpen(false)}
-                                    className="w-1/2 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition uppercase"
+                                    className="w-1/2 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition uppercase disabled:opacity-50"
                                 >
                                     BATAL
                                 </button>
                                 <button
                                     type="submit"
-                                    className="w-1/2 py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl shadow-md transition uppercase tracking-wider"
+                                    disabled={isSubmitting}
+                                    className="w-1/2 py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl shadow-md transition uppercase tracking-wider disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
-                                    KEMAS KINI PERATURAN
+                                    {isSubmitting ? 'MENYIMPAN...' : 'KEMAS KINI PERATURAN'}
                                 </button>
                             </div>
                         </form>
@@ -483,17 +532,19 @@ export default function RecommendationRuleIndex({ rules, programmes = [], filter
                         <div className="mt-6 flex gap-2">
                             <button
                                 type="button"
+                                disabled={isSubmitting}
                                 onClick={() => setIsDeleteModalOpen(false)}
-                                className="w-1/2 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition uppercase"
+                                className="w-1/2 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition uppercase disabled:opacity-50"
                             >
                                 BATAL
                             </button>
                             <button
                                 type="button"
+                                disabled={isSubmitting}
                                 onClick={confirmDelete}
-                                className="w-1/2 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-md transition uppercase"
+                                className="w-1/2 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-md transition uppercase disabled:opacity-50 disabled:cursor-not-allowed"
                             >
-                                PADAM
+                                {isSubmitting ? 'MEMADAM...' : 'PADAM'}
                             </button>
                         </div>
                     </div>

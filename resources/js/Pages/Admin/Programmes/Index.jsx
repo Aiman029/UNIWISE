@@ -24,6 +24,8 @@ export default function ProgrammeIndex({ programmes, institutions = [], filters 
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
     const [selectedProgramme, setSelectedProgramme] = useState(null);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [formErrors, setFormErrors] = useState({});
 
     // Form state for Add / Edit
     const [formData, setFormData] = useState({
@@ -58,6 +60,7 @@ export default function ProgrammeIndex({ programmes, institutions = [], filters 
     };
 
     const openAddModal = () => {
+        setFormErrors({});
         setFormData({
             name: '',
             code: '',
@@ -74,13 +77,22 @@ export default function ProgrammeIndex({ programmes, institutions = [], filters 
 
     const submitAdd = (e) => {
         e.preventDefault();
+        if (isSubmitting) return;
+        setIsSubmitting(true);
+        setFormErrors({});
         router.post('/admin/programmes', formData, {
-            onSuccess: () => setIsAddModalOpen(false),
+            onSuccess: () => {
+                setIsAddModalOpen(false);
+                setFormErrors({});
+            },
+            onError: (errs) => setFormErrors(errs || {}),
+            onFinish: () => setIsSubmitting(false),
         });
     };
 
     const openEditModal = (prog) => {
         setSelectedProgramme(prog);
+        setFormErrors({});
         setFormData({
             name: prog.name,
             code: prog.code || '',
@@ -95,20 +107,36 @@ export default function ProgrammeIndex({ programmes, institutions = [], filters 
 
     const submitEdit = (e) => {
         e.preventDefault();
+        if (isSubmitting || !selectedProgramme) return;
+        setIsSubmitting(true);
+        setFormErrors({});
         router.put(`/admin/programmes/${selectedProgramme.id}`, formData, {
-            onSuccess: () => setIsEditModalOpen(false),
+            onSuccess: () => {
+                setIsEditModalOpen(false);
+                setFormErrors({});
+            },
+            onError: (errs) => setFormErrors(errs || {}),
+            onFinish: () => setIsSubmitting(false),
         });
     };
 
     const openDeleteModal = (prog) => {
         setSelectedProgramme(prog);
+        setFormErrors({});
         setIsDeleteModalOpen(true);
     };
 
     const confirmDelete = () => {
-        if (!selectedProgramme) return;
+        if (isSubmitting || !selectedProgramme) return;
+        setIsSubmitting(true);
+        setFormErrors({});
         router.delete(`/admin/programmes/${selectedProgramme.id}`, {
-            onSuccess: () => setIsDeleteModalOpen(false),
+            onSuccess: () => {
+                setIsDeleteModalOpen(false);
+                setFormErrors({});
+            },
+            onError: (errs) => setFormErrors(errs || {}),
+            onFinish: () => setIsSubmitting(false),
         });
     };
 
@@ -294,7 +322,6 @@ export default function ProgrammeIndex({ programmes, institutions = [], filters 
                                         key={idx}
                                         disabled={!link.url}
                                         onClick={() => link.url && router.get(link.url)}
-                                        dangerouslySetInnerHTML={{ __html: link.label }}
                                         className={`px-3 py-1 rounded-lg font-bold text-xs ${
                                             link.active
                                                 ? 'bg-sky-600 text-white'
@@ -302,7 +329,9 @@ export default function ProgrammeIndex({ programmes, institutions = [], filters 
                                                 ? 'bg-slate-100 hover:bg-slate-200 text-slate-700'
                                                 : 'text-slate-300 cursor-not-allowed'
                                         }`}
-                                    />
+                                    >
+                                        {String(link.label).replace(/&laquo;/g, '«').replace(/&raquo;/g, '»')}
+                                    </button>
                                 ))}
                             </div>
                         </div>
@@ -337,6 +366,14 @@ export default function ProgrammeIndex({ programmes, institutions = [], filters 
                         </div>
 
                         <form onSubmit={submitAdd} className="space-y-4 text-xs font-semibold">
+                            {Object.keys(formErrors).length > 0 && (
+                                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs space-y-1">
+                                    {Object.values(formErrors).map((msg, i) => (
+                                        <p key={i}>{msg}</p>
+                                    ))}
+                                </div>
+                            )}
+
                             <div>
                                 <label className="block text-slate-700 mb-1">Nama Program Pengajian</label>
                                 <input
@@ -467,16 +504,18 @@ export default function ProgrammeIndex({ programmes, institutions = [], filters 
                             <div className="pt-3 flex gap-2">
                                 <button
                                     type="button"
+                                    disabled={isSubmitting}
                                     onClick={() => setIsAddModalOpen(false)}
-                                    className="w-1/2 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition uppercase"
+                                    className="w-1/2 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition uppercase disabled:opacity-50"
                                 >
                                     BATAL
                                 </button>
                                 <button
                                     type="submit"
-                                    className="w-1/2 py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl shadow-md transition uppercase tracking-wider"
+                                    disabled={isSubmitting}
+                                    className="w-1/2 py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl shadow-md transition uppercase tracking-wider disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
-                                    TAMBAH PROGRAM
+                                    {isSubmitting ? 'MENYIMPAN...' : 'TAMBAH PROGRAM'}
                                 </button>
                             </div>
                         </form>
@@ -511,6 +550,14 @@ export default function ProgrammeIndex({ programmes, institutions = [], filters 
                         </div>
 
                         <form onSubmit={submitEdit} className="space-y-4 text-xs font-semibold">
+                            {Object.keys(formErrors).length > 0 && (
+                                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs space-y-1">
+                                    {Object.values(formErrors).map((msg, i) => (
+                                        <p key={i}>{msg}</p>
+                                    ))}
+                                </div>
+                            )}
+
                             <div>
                                 <label className="block text-slate-700 mb-1">Nama Program Pengajian</label>
                                 <input
@@ -600,16 +647,18 @@ export default function ProgrammeIndex({ programmes, institutions = [], filters 
                             <div className="pt-3 flex gap-2">
                                 <button
                                     type="button"
+                                    disabled={isSubmitting}
                                     onClick={() => setIsEditModalOpen(false)}
-                                    className="w-1/2 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition uppercase"
+                                    className="w-1/2 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition uppercase disabled:opacity-50"
                                 >
                                     BATAL
                                 </button>
                                 <button
                                     type="submit"
-                                    className="w-1/2 py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl shadow-md transition uppercase tracking-wider"
+                                    disabled={isSubmitting}
+                                    className="w-1/2 py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl shadow-md transition uppercase tracking-wider disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
-                                    KEMAS KINI PROGRAM
+                                    {isSubmitting ? 'MENYIMPAN...' : 'KEMAS KINI PROGRAM'}
                                 </button>
                             </div>
                         </form>
@@ -638,17 +687,19 @@ export default function ProgrammeIndex({ programmes, institutions = [], filters 
                         <div className="mt-6 flex gap-2">
                             <button
                                 type="button"
+                                disabled={isSubmitting}
                                 onClick={() => setIsDeleteModalOpen(false)}
-                                className="w-1/2 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition uppercase"
+                                className="w-1/2 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition uppercase disabled:opacity-50"
                             >
                                 BATAL
                             </button>
                             <button
                                 type="button"
+                                disabled={isSubmitting}
                                 onClick={confirmDelete}
-                                className="w-1/2 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-md transition uppercase"
+                                className="w-1/2 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-md transition uppercase disabled:opacity-50 disabled:cursor-not-allowed"
                             >
-                                PADAM
+                                {isSubmitting ? 'MEMADAM...' : 'PADAM'}
                             </button>
                         </div>
                     </div>

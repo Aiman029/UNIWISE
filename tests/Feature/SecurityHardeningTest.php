@@ -25,6 +25,12 @@ class SecurityHardeningTest extends TestCase
         $response->assertHeader('X-Content-Type-Options', 'nosniff');
         $response->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
         $response->assertHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+
+        $csp = (string) $response->headers->get('Content-Security-Policy');
+        $this->assertStringContainsString("default-src 'self'", $csp);
+        $this->assertStringContainsString("frame-ancestors 'none'", $csp);
+        $this->assertStringContainsString("object-src 'none'", $csp);
+        $this->assertStringContainsString('https://apis.google.com', $csp);
     }
 
     public function test_deactivated_user_is_immediately_logged_out_on_authenticated_routes(): void
@@ -150,5 +156,24 @@ class SecurityHardeningTest extends TestCase
         $response->assertSessionHasErrors('email');
         $this->assertGuest();
         $this->assertNull($admin->fresh()->firebase_uid);
+    }
+
+    public function test_profile_update_blocks_local_password_change_for_firebase_accounts(): void
+    {
+        $user = User::factory()->create([
+            'password' => Hash::make('OldPass123'),
+            'auth_provider' => 'firebase',
+            'role' => 'user',
+            'status' => 'active',
+        ]);
+
+        $response = $this->actingAs($user)->post('/profile', [
+            'name' => $user->name,
+            'current_password' => 'OldPass123',
+            'new_password' => 'NewPass456',
+            'new_password_confirmation' => 'NewPass456',
+        ]);
+
+        $response->assertSessionHasErrors('current_password');
     }
 }

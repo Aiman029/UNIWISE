@@ -21,6 +21,8 @@ export default function RiasecQuestionIndex({ questions, categories = [], filter
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
     const [selectedQuestion, setSelectedQuestion] = useState(null);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [formErrors, setFormErrors] = useState({});
 
     // Form state
     const [formData, setFormData] = useState({
@@ -47,6 +49,7 @@ export default function RiasecQuestionIndex({ questions, categories = [], filter
     };
 
     const openAddModal = () => {
+        setFormErrors({});
         setFormData({
             question_text: '',
             category: 'Realistic',
@@ -56,13 +59,22 @@ export default function RiasecQuestionIndex({ questions, categories = [], filter
 
     const submitAdd = (e) => {
         e.preventDefault();
+        if (isSubmitting) return;
+        setIsSubmitting(true);
+        setFormErrors({});
         router.post('/admin/riasec-questions', formData, {
-            onSuccess: () => setIsAddModalOpen(false),
+            onSuccess: () => {
+                setIsAddModalOpen(false);
+                setFormErrors({});
+            },
+            onError: (errs) => setFormErrors(errs || {}),
+            onFinish: () => setIsSubmitting(false),
         });
     };
 
     const openEditModal = (q) => {
         setSelectedQuestion(q);
+        setFormErrors({});
         setFormData({
             question_text: q.question_text,
             category: q.category,
@@ -72,20 +84,36 @@ export default function RiasecQuestionIndex({ questions, categories = [], filter
 
     const submitEdit = (e) => {
         e.preventDefault();
+        if (isSubmitting || !selectedQuestion) return;
+        setIsSubmitting(true);
+        setFormErrors({});
         router.put(`/admin/riasec-questions/${selectedQuestion.id}`, formData, {
-            onSuccess: () => setIsEditModalOpen(false),
+            onSuccess: () => {
+                setIsEditModalOpen(false);
+                setFormErrors({});
+            },
+            onError: (errs) => setFormErrors(errs || {}),
+            onFinish: () => setIsSubmitting(false),
         });
     };
 
     const openDeleteModal = (q) => {
         setSelectedQuestion(q);
+        setFormErrors({});
         setIsDeleteModalOpen(true);
     };
 
     const confirmDelete = () => {
-        if (!selectedQuestion) return;
+        if (isSubmitting || !selectedQuestion) return;
+        setIsSubmitting(true);
+        setFormErrors({});
         router.delete(`/admin/riasec-questions/${selectedQuestion.id}`, {
-            onSuccess: () => setIsDeleteModalOpen(false),
+            onSuccess: () => {
+                setIsDeleteModalOpen(false);
+                setFormErrors({});
+            },
+            onError: (errs) => setFormErrors(errs || {}),
+            onFinish: () => setIsSubmitting(false),
         });
     };
 
@@ -238,7 +266,6 @@ export default function RiasecQuestionIndex({ questions, categories = [], filter
                                         key={idx}
                                         disabled={!link.url}
                                         onClick={() => link.url && router.get(link.url)}
-                                        dangerouslySetInnerHTML={{ __html: link.label }}
                                         className={`px-3 py-1 rounded-lg font-bold text-xs ${
                                             link.active
                                                 ? 'bg-sky-600 text-white'
@@ -246,7 +273,9 @@ export default function RiasecQuestionIndex({ questions, categories = [], filter
                                                 ? 'bg-slate-100 hover:bg-slate-200 text-slate-700'
                                                 : 'text-slate-300 cursor-not-allowed'
                                         }`}
-                                    />
+                                    >
+                                        {String(link.label).replace(/&laquo;/g, '«').replace(/&raquo;/g, '»')}
+                                    </button>
                                 ))}
                             </div>
                         </div>
@@ -281,6 +310,14 @@ export default function RiasecQuestionIndex({ questions, categories = [], filter
                         </div>
 
                         <form onSubmit={submitAdd} className="space-y-4 text-xs font-semibold">
+                            {Object.keys(formErrors).length > 0 && (
+                                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs space-y-1">
+                                    {Object.values(formErrors).map((msg, i) => (
+                                        <p key={i}>{msg}</p>
+                                    ))}
+                                </div>
+                            )}
+
                             <div>
                                 <label className="block text-slate-700 mb-1">Teks Soalan</label>
                                 <textarea
@@ -312,16 +349,18 @@ export default function RiasecQuestionIndex({ questions, categories = [], filter
                             <div className="pt-3 flex gap-2">
                                 <button
                                     type="button"
+                                    disabled={isSubmitting}
                                     onClick={() => setIsAddModalOpen(false)}
-                                    className="w-1/2 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition uppercase"
+                                    className="w-1/2 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition uppercase disabled:opacity-50"
                                 >
                                     BATAL
                                 </button>
                                 <button
                                     type="submit"
-                                    className="w-1/2 py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl shadow-md transition uppercase tracking-wider"
+                                    disabled={isSubmitting}
+                                    className="w-1/2 py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl shadow-md transition uppercase tracking-wider disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
-                                    TAMBAH SOALAN
+                                    {isSubmitting ? 'MENYIMPAN...' : 'TAMBAH SOALAN'}
                                 </button>
                             </div>
                         </form>
@@ -356,6 +395,14 @@ export default function RiasecQuestionIndex({ questions, categories = [], filter
                         </div>
 
                         <form onSubmit={submitEdit} className="space-y-4 text-xs font-semibold">
+                            {Object.keys(formErrors).length > 0 && (
+                                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs space-y-1">
+                                    {Object.values(formErrors).map((msg, i) => (
+                                        <p key={i}>{msg}</p>
+                                    ))}
+                                </div>
+                            )}
+
                             <div>
                                 <label className="block text-slate-700 mb-1">Teks Soalan</label>
                                 <textarea
@@ -386,16 +433,18 @@ export default function RiasecQuestionIndex({ questions, categories = [], filter
                             <div className="pt-3 flex gap-2">
                                 <button
                                     type="button"
+                                    disabled={isSubmitting}
                                     onClick={() => setIsEditModalOpen(false)}
-                                    className="w-1/2 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition uppercase"
+                                    className="w-1/2 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition uppercase disabled:opacity-50"
                                 >
                                     BATAL
                                 </button>
                                 <button
                                     type="submit"
-                                    className="w-1/2 py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl shadow-md transition uppercase tracking-wider"
+                                    disabled={isSubmitting}
+                                    className="w-1/2 py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl shadow-md transition uppercase tracking-wider disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
-                                    KEMAS KINI SOALAN
+                                    {isSubmitting ? 'MENYIMPAN...' : 'KEMAS KINI SOALAN'}
                                 </button>
                             </div>
                         </form>
@@ -424,17 +473,19 @@ export default function RiasecQuestionIndex({ questions, categories = [], filter
                         <div className="mt-6 flex gap-2">
                             <button
                                 type="button"
+                                disabled={isSubmitting}
                                 onClick={() => setIsDeleteModalOpen(false)}
-                                className="w-1/2 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition uppercase"
+                                className="w-1/2 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition uppercase disabled:opacity-50"
                             >
                                 BATAL
                             </button>
                             <button
                                 type="button"
+                                disabled={isSubmitting}
                                 onClick={confirmDelete}
-                                className="w-1/2 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-md transition uppercase"
+                                className="w-1/2 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-md transition uppercase disabled:opacity-50 disabled:cursor-not-allowed"
                             >
-                                PADAM
+                                {isSubmitting ? 'MEMADAM...' : 'PADAM'}
                             </button>
                         </div>
                     </div>

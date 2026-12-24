@@ -25,6 +25,8 @@ export default function UserIndex({ users, filters }) {
     const [selectedUser, setSelectedUser] = useState(null);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [isDeactivateModalOpen, setIsDeactivateModalOpen] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [formErrors, setFormErrors] = useState({});
 
     // Edit form state
     const [editForm, setEditForm] = useState({
@@ -54,6 +56,7 @@ export default function UserIndex({ users, filters }) {
 
     const openEditModal = (user) => {
         setSelectedUser(user);
+        setFormErrors({});
         setEditForm({
             name: user.name,
             email: user.email,
@@ -64,20 +67,36 @@ export default function UserIndex({ users, filters }) {
 
     const submitEdit = (e) => {
         e.preventDefault();
+        if (isSubmitting || !selectedUser) return;
+        setIsSubmitting(true);
+        setFormErrors({});
         router.put(`/admin/users/${selectedUser.id}`, editForm, {
-            onSuccess: () => setIsEditModalOpen(false),
+            onSuccess: () => {
+                setIsEditModalOpen(false);
+                setFormErrors({});
+            },
+            onError: (errs) => setFormErrors(errs || {}),
+            onFinish: () => setIsSubmitting(false),
         });
     };
 
     const openDeactivateModal = (user) => {
         setSelectedUser(user);
+        setFormErrors({});
         setIsDeactivateModalOpen(true);
     };
 
     const confirmToggleStatus = () => {
-        if (!selectedUser) return;
+        if (isSubmitting || !selectedUser) return;
+        setIsSubmitting(true);
+        setFormErrors({});
         router.patch(`/admin/users/${selectedUser.id}/toggle-status`, {}, {
-            onSuccess: () => setIsDeactivateModalOpen(false),
+            onSuccess: () => {
+                setIsDeactivateModalOpen(false);
+                setFormErrors({});
+            },
+            onError: (errs) => setFormErrors(errs || {}),
+            onFinish: () => setIsSubmitting(false),
         });
     };
 
@@ -267,7 +286,6 @@ export default function UserIndex({ users, filters }) {
                                         key={idx}
                                         disabled={!link.url}
                                         onClick={() => link.url && router.get(link.url)}
-                                        dangerouslySetInnerHTML={{ __html: link.label }}
                                         className={`px-3 py-1 rounded-lg font-bold text-xs ${
                                             link.active
                                                 ? 'bg-sky-600 text-white'
@@ -275,7 +293,9 @@ export default function UserIndex({ users, filters }) {
                                                 ? 'bg-slate-100 hover:bg-slate-200 text-slate-700'
                                                 : 'text-slate-300 cursor-not-allowed'
                                         }`}
-                                    />
+                                    >
+                                        {String(link.label).replace(/&laquo;/g, '«').replace(/&raquo;/g, '»')}
+                                    </button>
                                 ))}
                             </div>
                         </div>
@@ -310,6 +330,14 @@ export default function UserIndex({ users, filters }) {
                         </div>
 
                         <form onSubmit={submitEdit} className="space-y-4 text-xs font-semibold">
+                            {Object.keys(formErrors).length > 0 && (
+                                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs space-y-1">
+                                    {Object.values(formErrors).map((msg, i) => (
+                                        <p key={i}>{msg}</p>
+                                    ))}
+                                </div>
+                            )}
+
                             <div>
                                 <label className="block text-slate-700 mb-1">Nama Penuh</label>
                                 <input
@@ -347,16 +375,18 @@ export default function UserIndex({ users, filters }) {
                             <div className="pt-3 flex gap-2">
                                 <button
                                     type="button"
+                                    disabled={isSubmitting}
                                     onClick={() => setIsEditModalOpen(false)}
-                                    className="w-1/2 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition"
+                                    className="w-1/2 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition disabled:opacity-50"
                                 >
                                     Batal
                                 </button>
                                 <button
                                     type="submit"
-                                    className="w-1/2 py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl shadow-md transition uppercase tracking-wider"
+                                    disabled={isSubmitting}
+                                    className="w-1/2 py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl shadow-md transition uppercase tracking-wider disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
-                                    SIMPAN PERUBAHAN
+                                    {isSubmitting ? 'MENYIMPAN...' : 'SIMPAN PERUBAHAN'}
                                 </button>
                             </div>
                         </form>
@@ -387,24 +417,38 @@ export default function UserIndex({ users, filters }) {
                             {selectedUser.name} ({selectedUser.email})
                         </p>
 
+                        {Object.keys(formErrors).length > 0 && (
+                            <div className="mt-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold text-left space-y-1">
+                                {Object.values(formErrors).map((msg, i) => (
+                                    <p key={i}>{msg}</p>
+                                ))}
+                            </div>
+                        )}
+
                         <div className="mt-6 flex gap-2">
                             <button
                                 type="button"
+                                disabled={isSubmitting}
                                 onClick={() => setIsDeactivateModalOpen(false)}
-                                className="w-1/2 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition uppercase"
+                                className="w-1/2 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition uppercase disabled:opacity-50"
                             >
                                 BATAL
                             </button>
                             <button
                                 type="button"
+                                disabled={isSubmitting}
                                 onClick={confirmToggleStatus}
-                                className={`w-1/2 py-2.5 text-white font-bold text-xs rounded-xl shadow-md transition uppercase ${
+                                className={`w-1/2 py-2.5 text-white font-bold text-xs rounded-xl shadow-md transition uppercase disabled:opacity-50 disabled:cursor-not-allowed ${
                                     selectedUser.status === 'active'
                                         ? 'bg-rose-600 hover:bg-rose-700'
                                         : 'bg-emerald-600 hover:bg-emerald-700'
                                 }`}
                             >
-                                {selectedUser.status === 'active' ? 'NYAHAKTIF' : 'AKTIFKAN'}
+                                {isSubmitting
+                                    ? 'MEMPROSES...'
+                                    : selectedUser.status === 'active'
+                                    ? 'NYAHAKTIF'
+                                    : 'AKTIFKAN'}
                             </button>
                         </div>
                     </div>

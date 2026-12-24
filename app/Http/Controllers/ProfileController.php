@@ -61,6 +61,12 @@ class ProfileController extends Controller
                 ])->with('error', 'Akaun Google tidak boleh menukar kata laluan di sini.');
             }
 
+            if ($user->auth_provider === 'firebase') {
+                return back()->withErrors([
+                    'current_password' => 'Akaun ini diurus melalui Firebase. Sila gunakan butang hantar pautan reset kata laluan atau pilihan "Lupa Kata Laluan" di halaman log masuk.',
+                ])->with('error', 'Sila tetapkan semula kata laluan melalui pautan reset emel Firebase.');
+            }
+
             if (! $request->filled('current_password') || ! Hash::check($request->current_password, $user->password)) {
                 return back()->withErrors([
                     'current_password' => 'Kata laluan semasa atau pengesahan kata laluan baharu tidak sepadan.',

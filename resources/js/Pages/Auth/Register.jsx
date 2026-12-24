@@ -81,8 +81,8 @@ export default function Register() {
             return;
         }
 
-        if (data.password.length < 8) {
-            setFirebaseError('Kata laluan mestilah sekurang-kurangnya 8 aksara.');
+        if (data.password.length < 8 || !/[A-Za-z]/.test(data.password) || !/\d/.test(data.password)) {
+            setFirebaseError('Kata laluan mestilah sekurang-kurangnya 8 aksara dan mengandungi huruf serta nombor.');
             return;
         }
         if (data.password !== data.password_confirmation) {
@@ -313,7 +313,7 @@ export default function Register() {
                                 value={data.password}
                                 onChange={(e) => setData('password', e.target.value)}
                                 required
-                                placeholder="Minimum 8 aksara"
+                                placeholder="Min. 8 aksara (huruf & nombor)"
                                 className="w-full pl-10 pr-11 py-2.5 rounded-2xl border border-slate-200 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/10 text-sm font-medium transition bg-slate-50/50 hover:bg-white focus:bg-white text-slate-900 outline-none placeholder:text-slate-400 shadow-2xs"
                             />
                             <button

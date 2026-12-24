@@ -396,7 +396,7 @@ export default function Login() {
                                         onChange={(e) => setData('email', e.target.value)}
                                         required
                                         autoComplete="email"
-                                        placeholder="admin@uniwise.com"
+                                        placeholder="pelajar@contoh.com"
                                         className="w-full pl-10 pr-4 py-3 rounded-xl border border-indigo-300/20 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/25 text-sm font-medium transition bg-[#1c2345]/75 hover:bg-[#212950]/85 focus:bg-[#212950] text-white outline-none placeholder:text-slate-400/75"
                                     />
                                 </div>

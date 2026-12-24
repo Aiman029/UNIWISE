@@ -90,7 +90,7 @@ export async function sendFirebasePasswordReset(email) {
 }
 
 export async function logoutFirebase() {
-    if (!firebaseEnabled || !sdkPromise) return;
+    if (!firebaseEnabled) return;
     try {
         const { auth, authMod } = await loadFirebaseAuth();
         if (auth && authMod) {

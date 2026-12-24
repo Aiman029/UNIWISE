@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { Head, useForm, Link } from '@inertiajs/react';
 import UserLayout from '@/Layouts/UserLayout';
 import UserAvatar from '@/Components/UserAvatar';
-import { Plus, Eye, EyeOff, Save, ArrowLeft, AlertCircle, ShieldCheck } from 'lucide-react';
+import { Plus, Eye, EyeOff, Save, ArrowLeft, AlertCircle, ShieldCheck, Mail, CheckCircle2 } from 'lucide-react';
+import { firebaseEnabled, sendFirebasePasswordReset, mapFirebaseAuthError } from '@/lib/firebase';
 
 export default function Edit({ user }) {
     const { data, setData, post, processing, errors, reset } = useForm({
@@ -17,6 +18,28 @@ export default function Edit({ user }) {
     const [showCurrentPass, setShowCurrentPass] = useState(false);
     const [showNewPass, setShowNewPass] = useState(false);
     const [showConfirmPass, setShowConfirmPass] = useState(false);
+    const [resetBusy, setResetBusy] = useState(false);
+    const [resetStatus, setResetStatus] = useState({ type: '', text: '' });
+
+    const handleFirebaseReset = async () => {
+        if (!firebaseEnabled || !user.email) return;
+        setResetBusy(true);
+        setResetStatus({ type: '', text: '' });
+        try {
+            await sendFirebasePasswordReset(user.email);
+            setResetStatus({
+                type: 'success',
+                text: `Pautan tetapan semula kata laluan telah dihantar ke ${user.email}. Sila semak peti masuk atau folder Spam.`,
+            });
+        } catch (err) {
+            setResetStatus({
+                type: 'error',
+                text: mapFirebaseAuthError(err),
+            });
+        } finally {
+            setResetBusy(false);
+        }
+    };
 
     const handleAvatarChange = (e) => {
         const file = e.target.files[0];
@@ -130,6 +153,47 @@ export default function Edit({ user }) {
                                         Anda log masuk menggunakan Akaun Google. Kata laluan diurus terus melalui tetapan keselamatan Akaun Google anda, bukan di sini.
                                     </p>
                                 </div>
+                            </div>
+                        ) : user.auth_provider === 'firebase' ? (
+                            <div className="p-4 rounded-2xl bg-sky-50/80 border border-sky-200/80 text-xs sm:text-sm text-sky-950 space-y-3">
+                                <div className="flex items-start gap-3">
+                                    <ShieldCheck className="w-5 h-5 text-sky-600 shrink-0 mt-0.5" />
+                                    <div className="space-y-1">
+                                        <p className="font-bold">Kata Laluan Diurus Melalui Firebase</p>
+                                        <p className="text-sky-900/80 leading-relaxed">
+                                            Untuk menukar kata laluan akaun ini, klik butang di bawah supaya kami menghantar pautan tetapan semula kata laluan ke <strong>{user.email}</strong>.
+                                        </p>
+                                    </div>
+                                </div>
+
+                                {resetStatus.text && (
+                                    <div
+                                        className={`flex items-start gap-2 p-3 rounded-xl text-xs font-medium ${
+                                            resetStatus.type === 'success'
+                                                ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
+                                                : 'bg-rose-50 border border-rose-200 text-rose-800'
+                                        }`}
+                                    >
+                                        {resetStatus.type === 'success' ? (
+                                            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+                                        ) : (
+                                            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                                        )}
+                                        <span>{resetStatus.text}</span>
+                                    </div>
+                                )}
+
+                                {firebaseEnabled && (
+                                    <button
+                                        type="button"
+                                        onClick={handleFirebaseReset}
+                                        disabled={resetBusy}
+                                        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition disabled:opacity-50 cursor-pointer"
+                                    >
+                                        <Mail className="w-3.5 h-3.5" />
+                                        <span>{resetBusy ? 'Menghantar...' : 'Hantar Pautan Reset Kata Laluan'}</span>
+                                    </button>
+                                )}
                             </div>
                         ) : (
                         <div className="space-y-4 max-w-lg">
